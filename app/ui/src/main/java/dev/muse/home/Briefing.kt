@@ -7,9 +7,13 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
+import android.util.SizeF
 import android.os.Process
 import android.view.View
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 
 // Independent of Kvaesitso's widget screen. Never adopt IDs owned by a different host.
 private const val HOST_ID = 0x4D5553
@@ -17,10 +21,47 @@ private const val WIDGET = "briefingWidget"
 internal const val SPACE = "SpaceWidgetReceiver"
 internal const val FEED = "FeedWidgetReceiver"
 private fun Context.widgetPrefs() = getSharedPreferences("muse_widget_v1",Context.MODE_PRIVATE)
-private fun Context.widgetId() = widgetPrefs().getInt(WIDGET,AppWidgetManager.INVALID_APPWIDGET_ID)
+private const val PINS = "widgetPins"
+private const val SELECTED = "selectedSpace"
+private const val PIN_NAME = "pinName"
+internal data class WidgetPin(val id: Int, val name: String)
+
+private fun Context.primaryId() = widgetPrefs().getInt(WIDGET,AppWidgetManager.INVALID_APPWIDGET_ID)
+private fun Context.pins(): List<WidgetPin> {
+    val list = JSONArray(widgetPrefs().getString(PINS,"[]") ?: "[]")
+    return List(list.length()) {
+        val pin = list.getJSONObject(it)
+        WidgetPin(pin.getInt("id"),pin.getString("name"))
+    }
+}
+private fun Context.widgetId(): Int {
+    val selected = widgetPrefs().getInt(SELECTED,0)
+    val pins = pins()
+    return pins.find { it.id == selected }?.id ?: primaryId().takeIf { it != 0 }
+        ?: pins.firstOrNull()?.id ?: 0
+}
+private fun Context.savePins(items: List<WidgetPin>, active: Int) {
+    val array = JSONArray(items.map { JSONObject().put("id",it.id).put("name",it.name) })
+    val editor = widgetPrefs().edit().putString(PINS,array.toString()).putInt(SELECTED,active)
+    if (items.any { it.id == primaryId() }) editor.remove(WIDGET)
+    editor.apply()
+}
 private fun AppWidgetProviderInfo.isMuse(kind: String) =
     kind in setOf(SPACE,FEED) && profile == Process.myUserHandle() &&
         provider.packageName == MUSE_PACKAGE && provider.className == "$MUSE_PACKAGE.widgets.$kind"
+
+private fun Context.widgetWidth() = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
+private fun Context.bindOptions(height: Int) = Bundle().apply {
+    val width = widgetWidth()
+    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,width)
+    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,width)
+    putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,height)
+    putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,height)
+    putInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+    if (Build.VERSION.SDK_INT >= 31) {
+        putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,arrayListOf(SizeF(width.toFloat(),height.toFloat())))
+    }
+}
 
 internal class Briefing(private val panel: HomePanel) {
     private val activity = panel.host
@@ -30,6 +71,39 @@ internal class Briefing(private val panel: HomePanel) {
     private var displayedId = activity.widgetId()
 
     fun refreshNeeded() = displayedId != activity.widgetId()
+    val pinned get() = activity.pins()
+    val selected get() = activity.widgetId()
+    val primary get() = activity.primaryId()
+    val hasPrimary get() = primary != 0
+    val canPinCurrent get() = hasPrimary &&
+        manager.getAppWidgetInfo(activity.primaryId())?.isMuse(SPACE) == true
+
+    fun select(id: Int) {
+        activity.widgetPrefs().edit().putInt(SELECTED,if (id == selected && hasPrimary) 0 else id).apply()
+        panel.home()
+    }
+
+    fun namePin(id: Int, name: String) {
+        val items = pinned
+        if (items.none { it.id == id } && items.size + panel.prefs.spaces.size >= MAX_PINS) return
+        if (id == 0) return choose(SPACE,name)
+        if (items.any { it.id == id }) {
+            activity.savePins(items.map { if (it.id == id) it.copy(name=name) else it },selected)
+        } else if (id == activity.primaryId() && canPinCurrent) {
+            activity.savePins(items + WidgetPin(id,name),id)
+        }
+        panel.home()
+    }
+
+    fun unpin(id: Int) {
+        val remaining = pinned.filterNot { it.id == id }
+        if (remaining.size == pinned.size) return
+        activity.savePins(remaining,if (selected == id) 0 else selected)
+        if (id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
+        if (!hasWidget()) stop()
+        panel.home()
+    }
+
     fun hasWidget() = activity.widgetId() != AppWidgetManager.INVALID_APPWIDGET_ID
     fun available(kind: String) = manager.getInstalledProvidersForPackage(
         MUSE_PACKAGE,Process.myUserHandle()
@@ -46,31 +120,42 @@ internal class Briefing(private val panel: HomePanel) {
         listening = false
     }
 
-    fun view(height: Int): View? {
+    val height get() = (activity.resources.configuration.screenHeightDp -
+        if (panel.wasDefault) 633 else 671).coerceIn(132,220)
+
+    @Suppress("DEPRECATION")
+    fun view(): View? {
         displayedId = activity.widgetId()
         if (!hasWidget()) return null
         return runCatching {
             val info = manager.getAppWidgetInfo(displayedId) ?: return null
             if (!info.isMuse(SPACE) && !info.isMuse(FEED)) return null
             start()
-            widgets.createView(activity,displayedId,info).apply {
-                val width = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
-                updateAppWidgetSize(null,width,height,width,height)
+            // Use the same context and responsive sizing as Kvaesitso's external widget host.
+            val widthDp = activity.widgetWidth()
+            val heightDp = height
+            widgets.createView(activity.applicationContext,displayedId,info).apply {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    updateAppWidgetSize(Bundle(),arrayListOf(SizeF(widthDp.toFloat(),heightDp.toFloat())))
+                } else {
+                    updateAppWidgetSize(null,widthDp,heightDp,widthDp,heightDp)
+                }
             }
         }.getOrNull()
     }
 
     fun remove() {
-        val id = activity.widgetId()
+        val id = activity.primaryId()
         stop()
         activity.widgetPrefs().edit().remove(WIDGET).apply()
         if (id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
         panel.home()
     }
 
-    fun choose(kind: String) {
+    fun choose(kind: String, name: String = "") {
         panel.home()
-        activity.startActivity(Intent(activity,BriefingSetupActivity::class.java).putExtra("kind",kind))
+        activity.startActivity(Intent(activity,BriefingSetupActivity::class.java)
+            .putExtra("kind",kind).putExtra(PIN_NAME,name).putExtra("heightDp",height))
     }
 }
 
@@ -93,10 +178,12 @@ class BriefingSetupActivity : Activity() {
                 .firstOrNull { it.isMuse(kind) }
                 ?: return@setup cancel("That Muse widget isn't installed.")
             id = widgets.allocateAppWidgetId()
-            if (manager.bindAppWidgetIdIfAllowed(id,info.provider)) configure()
+            val options = bindOptions(intent.getIntExtra("heightDp",180))
+            if (manager.bindAppWidgetIdIfAllowed(id,info.provider,options)) configure()
             else startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER,info.provider),1)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER,info.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS,options),1)
         }
     }
 
@@ -129,8 +216,17 @@ class BriefingSetupActivity : Activity() {
 
     private fun save() {
         if (manager.getAppWidgetInfo(id)?.isMuse(kind) != true) return cancel("Widget unavailable")
-        val old = widgetId()
-        widgetPrefs().edit().putInt(WIDGET,id).apply()
+        val name = intent.getStringExtra(PIN_NAME).orEmpty()
+        if (name.isNotBlank() && kind == SPACE) {
+            val items = pins()
+            val links = Settings(this).apply { load(emptyList()) }.spaces
+            if (items.size + links.size >= MAX_PINS) return cancel("Five Spaces already pinned")
+            savePins(items + WidgetPin(id,name),id)
+            finish()
+            return
+        }
+        val old = primaryId()
+        widgetPrefs().edit().putInt(WIDGET,id).remove(SELECTED).apply()
         if (old != id && old in widgets.appWidgetIds) widgets.deleteAppWidgetId(old)
         finish()
     }

@@ -33,7 +33,7 @@ fun HomePanel.edit() {
         edit()
     }
     option(c,"AudioLines","Muse shortcuts",museApp()?.label ?: "Select the Muse app",::museSetup)
-    option(c,"CalendarDays","Briefing widget",if (briefing.hasWidget()) "Change or remove" else "Use a Muse Space or Feed",::briefingSetup)
+    option(c,"CalendarDays","Briefing widget",if (briefing.hasPrimary) "Change or remove" else "Use a Muse Space or Feed",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)
 }
@@ -89,7 +89,7 @@ fun HomePanel.briefingSetup() {
         c.put(text("No Muse widgets found. Install Muse in your personal profile, then return here.",16,muted))
         c.put(button("Muse shortcuts",false,::museSetup),top=16)
     }
-    if (briefing.hasWidget()) c.put(button("Remove widget") { briefing.remove() },top=20)
+    if (briefing.hasPrimary) c.put(button("Remove widget") { briefing.remove() },top=20)
 }
 
 fun HomePanel.groupsEditor() {
@@ -176,12 +176,39 @@ fun HomePanel.groupEditor(index: Int, draft: Group = prefs.groups.getOrNull(inde
 
 fun HomePanel.spacesEditor() {
     val c = page("Favorite Spaces",::edit)
-    c.put(text("Add up to five HTTPS links you’ve copied from Muse. Each opens in the app or browser Android chooses.",15,muted))
+    val pins = briefing.pinned
+    val count = pins.size + prefs.spaces.size
+    c.put(text("Pin up to five Spaces. Tap a name to show its snapshot, then tap the snapshot to open Muse. Links open directly.",15,muted))
+    pins.forEach { pin ->
+        option(c,"LayoutGrid",pin.name,"Muse snapshot") { widgetName(pin.id,pin.name) }
+    }
+    if (count < MAX_PINS) {
+        if (briefing.canPinCurrent) option(c,"Star","Pin current Space","Keep the existing snapshot") {
+            widgetName(briefing.primary)
+        }
+        if (briefing.available(SPACE)) option(c,"Plus","Add from Muse","Choose a new Space widget") {
+            widgetName(0)
+        }
+    }
     prefs.spaces.forEachIndexed { i,s ->
         option(c,s.icon,s.name,java.net.URI(s.url).host.orEmpty()) { spaceEditor(i) }
     }
-    if (prefs.spaces.size < MAX_PINS) c.put(button("＋  Pin a Space",true) { spaceEditor(-1) },top=20)
+    if (count < MAX_PINS) c.put(button("＋  Pin a Space",true) { spaceEditor(-1) },top=20)
     c.put(button("Done",false,::home),top=12)
+}
+
+private fun HomePanel.widgetName(id: Int, old: String = "") {
+    val c = page("Space name",::spacesEditor)
+    val name = field("Name on Home",old)
+    c.put(name)
+    c.put(button(if (id == 0) "Choose in Muse" else "Save name",true) {
+        val value = name.text.toString().trim()
+        if (value.isBlank()) name.error = "Enter a name"
+        else briefing.namePin(id,value)
+    },top=16)
+    if (old.isNotEmpty()) c.put(button("Unpin Space") {
+        confirmRemoval(old) { briefing.unpin(id) }
+    },top=14)
 }
 
 private fun HomePanel.spaceEditor(index: Int, draft: Space = prefs.spaces.getOrNull(index) ?: Space("","Star","")) {
@@ -201,7 +228,7 @@ private fun HomePanel.spaceEditor(index: Int, draft: Space = prefs.spaces.getOrN
         when {
             item.name.isEmpty() -> name.error = "Enter a name"
             !validSpace(item.url) -> url.error = "Use a valid HTTPS link"
-            index < 0 && prefs.spaces.size >= MAX_PINS -> notice("Remove a Space first.")
+            index < 0 && prefs.spaces.size + briefing.pinned.size >= MAX_PINS -> notice("Remove a Space first.")
             else -> {
                 prefs.spaces = prefs.spaces.toMutableList().apply { if (index < 0) add(item) else set(index,item) }
                 prefs.save()

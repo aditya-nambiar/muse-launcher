@@ -93,9 +93,8 @@ fun HomePanel.home() {
     badge.put(text(if (museApp() == null) "Set up Muse" else "Open Muse",16,accent,650),WRAP)
     badge.setOnClickListener { openMuse() }
     c.put(badge,h=48)
-    val height = (resources.configuration.screenHeightDp - if (wasDefault) 633 else 671).coerceIn(132,220)
-    val widget = briefing.view(height)
-    if (widget != null) c.put(widget,h=height)
+    val widget = briefing.view()
+    if (widget != null) c.put(widget,h=briefing.height)
     else if (briefing.available(SPACE) || briefing.available(FEED) || briefing.hasWidget()) {
         c.put(button("Choose briefing widget") { briefingSetup() },top=8)
     }
@@ -103,14 +102,35 @@ fun HomePanel.home() {
     c.put(View(host),h=18,weight=1f)
     val spaces = row()
     val pinned = prefs.spaces
-    if (pinned.isEmpty()) {
+    val snapshots = briefing.pinned
+    val count = snapshots.size + pinned.size
+    if (count == 0) {
         spaces.flex(caption("Spaces"),48)
         spaces.addView(iconButton("Plus","Pin a Space",::spacesEditor))
         spaces.setOnClickListener { spacesEditor() }
-    } else c.put(caption("Spaces"),h=18)
+    } else {
+        val label = caption("Spaces")
+        label.setOnClickListener { spacesEditor() }
+        c.put(label,h=18)
+    }
+    snapshots.forEachIndexed { index,pin ->
+        if (index > 0) spaces.gap(5)
+        val active = pin.id == briefing.selected
+        val tab = text(pin.name,if (count > 4) 11 else 13,if (active) bg else ink,550).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(3),0,dp(3),0)
+            background = box(if (active) accent else surface,15)
+            isSelected = active
+            setOnClickListener { briefing.select(pin.id) }
+            setOnLongClickListener { spacesEditor(); true }
+        }
+        spaces.flex(tab,56)
+    }
     for ((index,space) in pinned.withIndex()) {
-        if (index > 0) spaces.gap(if (pinned.size > 3) 5 else 9)
-        val cell = if (pinned.size > 3) tile(space.name,space.icon,19) { openSpace(space) }
+        if (index > 0 || snapshots.isNotEmpty()) spaces.gap(if (count > 3) 5 else 9)
+        val cell = if (count > 3) tile(space.name,space.icon,19) { openSpace(space) }
         else row().apply {
             gravity = Gravity.CENTER
             addView(glyph(space.icon,16,accent))
@@ -120,7 +140,7 @@ fun HomePanel.home() {
         }
         cell.background = box(surface,15)
         cell.setOnLongClickListener { spacesEditor(); true }
-        spaces.flex(cell,if (pinned.size > 3) 56 else 48)
+        spaces.flex(cell,if (count > 3) 56 else 48)
     }
     c.put(spaces,top=8)
     c.put(collectionsHeader(),top=12)

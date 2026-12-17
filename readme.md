@@ -15,8 +15,14 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 - Tap **All apps** or swipe up starting on **Collections**. The bottom edge stays free for system gestures and Samsung Wallet. Verify Wallet Quick Access on your own device.
 - **Search or ask** opens local app search. **Ask Muse** lets you share text explicitly when Muse advertises a text receiver. If sharing is unavailable, the fallback explicitly copies your question and opens the selected app for pasting. Local search never shares text.
-- Pin up to five apps and five HTTPS links to Spaces. Android supplies installed app icons. Hold a group to edit its name, apps, or icon. Search the 72 group icons by name or keyword.
+- Pin up to five apps and five Spaces, mixing HTTPS links and Muse widgets. Android supplies installed app icons. Hold a group to edit its name, apps, or icon. Search the 72 group icons by name or keyword.
 - Tap **Call Muse** to request the voice action. Hold the button to review shortcuts. If voice is unavailable, the button reads **Muse**. **More** in the drawer opens Kvaesitso search.
+
+## Switch among Muse Spaces
+
+Hold the clock and choose **Favorite Spaces**. Use **Pin current Space** to keep an existing Space snapshot, or **Add from Muse** to choose another. Type a short label for Home, approve the widget in Android and select the matching Space in Muse. Cancelling the picker leaves existing favorites unchanged.
+
+Tap a label to display that Space. Tap the snapshot to open it in Muse. If you have also configured a separate briefing widget, tap the active label again to return to it. Hold a label to rename or unpin it. Removing a pin only removes that local widget.
 
 ## Build the Kvaesitso fork
 

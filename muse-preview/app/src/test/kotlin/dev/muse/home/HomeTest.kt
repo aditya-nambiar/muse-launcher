@@ -149,6 +149,21 @@ class HomeTest {
         assertEquals("Search apps",input().hint)
     }
 
+    @Test fun widgetTabsRememberSelectionAndLeaveOtherPinsIntact() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",Activity.MODE_PRIVATE)
+        store.edit().putString("widgetPins","""[{"id":5,"name":"First"},{"id":7,"name":"Second"}]""")
+            .putInt("selectedSpace",5).apply()
+        home()
+        tap("Second")
+        assertEquals(7,briefing.selected)
+        assertEquals(7,HomePanel(host).briefing.selected)
+        briefing.namePin(7,"Updated")
+        assertEquals("Updated",briefing.pinned.last().name)
+        briefing.unpin(7)
+        assertEquals(5,briefing.selected)
+        assertEquals("First",briefing.pinned.single().name)
+    }
+
     @Test fun fiveSpacesFitAndPersist() = with(panel()) {
         spacesEditor()
         for (i in 1..5) {
