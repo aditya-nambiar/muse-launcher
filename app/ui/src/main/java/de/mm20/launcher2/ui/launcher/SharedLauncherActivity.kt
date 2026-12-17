@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.launcher
 
+import dev.muse.home.home
 import android.app.WallpaperManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -91,6 +92,23 @@ abstract class SharedLauncherActivity(
 
     internal val enterHomeTransitionManager = EnterHomeTransitionManager()
 
+    private var musePanel: dev.muse.home.HomePanel? = null
+
+    @android.annotation.TargetApi(30)
+    private fun installMuseHome() {
+        val panel = dev.muse.home.HomePanel(this) {
+            startActivity(Intent(this, de.mm20.launcher2.ui.assistant.AssistantActivity::class.java))
+        }
+        musePanel = panel
+        setContent {
+            androidx.activity.compose.BackHandler { panel.back() }
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { panel },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         if (isAtLeastApiLevel(29)) {
@@ -114,6 +132,11 @@ abstract class SharedLauncherActivity(
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         viewModel.setSystemInDarkMode(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+
+        if (mode == LauncherActivityMode.Launcher && android.os.Build.VERSION.SDK_INT >= 30) {
+            installMuseHome()
+            return
+        }
 
         val bottomSheetManager = LauncherBottomSheetManager(this)
 
@@ -473,6 +496,7 @@ abstract class SharedLauncherActivity(
     var isNewIntent = false
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        musePanel?.home()
         isNewIntent = true
     }
 

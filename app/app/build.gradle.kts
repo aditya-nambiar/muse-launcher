@@ -58,7 +58,7 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".muse"
             isDebuggable = true
         }
         create("nightly") {

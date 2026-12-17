@@ -1,0 +1,222 @@
+package dev.muse.home
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HomeTest {
+    private fun View.tree(): Sequence<View> = sequence {
+        if (visibility != View.VISIBLE) return@sequence
+        yield(this@tree)
+        if (this@tree is ViewGroup) {
+            for (i in 0 until childCount) yieldAll(getChildAt(i).tree())
+        }
+    }
+
+    private fun HomePanel.label(value: String) =
+        tree().filterIsInstance<TextView>().first { it.text.toString() == value }
+
+    private fun HomePanel.input() = tree().filterIsInstance<EditText>().first()
+
+    private fun HomePanel.tap(value: String) {
+        var target: View = label(value)
+        while (!target.isClickable) target = target.parent as View
+        assertTrue(target.performClick())
+    }
+
+    private fun panel(): HomePanel {
+        val host = Robolectric.buildActivity(Activity::class.java).setup().get()
+        return HomePanel(host).apply {
+            prefs.load(emptyList())
+            content.setPadding(0,dp(36),0,dp(24))
+            home()
+        }
+    }
+
+    private fun HomePanel.render(name: String) {
+        measure(View.MeasureSpec.makeMeasureSpec(dp(390), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(dp(844), View.MeasureSpec.EXACTLY))
+        layout(0,0,measuredWidth,measuredHeight)
+        val bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        draw(Canvas(bitmap))
+        val dir = File("build/reports/screens").apply { mkdirs() }
+        File(dir,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+        bitmap.recycle()
+    }
+
+    @Test fun demoChangesOnlyLocalState() = with(panel()) {
+        render("pending")
+        tap("Approve")
+        render("quiet")
+        assertFalse(prefs.pending)
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text.toString()=="Approve" })
+        val restored = Settings(host).apply { load(emptyList()) }
+        assertFalse(restored.pending)
+        assertTrue(restored.demo)
+        tap("All apps")
+        render("drawer")
+        tap("Ask Muse")
+        assertEquals("Ask Muse",input().hint)
+        tap("Apps")
+        assertEquals("Search apps",input().hint)
+        assertTrue(back())
+        assertFalse(back())
+    }
+
+    @Test fun renameAndIconSurviveNavigation() = with(panel()) {
+        edit()
+        tap("App groups")
+        tap("Mind")
+        input().setText("Focus")
+        tap("Group icon")
+        input().setText("gym")
+        render("icons")
+        tap("Gym")
+        tap("Save group")
+        home()
+        assertEquals("Focus",label("Focus").text.toString())
+        val restored = Settings(host).apply { load(emptyList()) }
+        assertEquals("Dumbbell",restored.groups.single { it.name == "Focus" }.icon)
+    }
+
+    @Test fun clockEditsGroupsAndDemoCanBeDisabled() = with(panel()) {
+        val clockParent = tree().filterIsInstance<android.widget.TextClock>().first().parent as View
+        assertTrue(clockParent.performLongClick())
+        tap("App groups")
+        tap("＋  Add group")
+        input().setText("Travel")
+        tap("Save group")
+        assertEquals(5,prefs.groups.size)
+        tap("Travel")
+        tap("Delete group")
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(4,prefs.groups.size)
+        assertTrue(back())
+        tap("Demo briefing")
+        tap("Done")
+        assertFalse(prefs.demo)
+        assertEquals("Set up Muse",label("Set up Muse").text.toString())
+    }
+
+    @Test fun bottomEdgeDoesNotOpenTheAppDrawer() = with(panel()) {
+        render("gesture")
+        fun send(action: Int, y: Int) {
+            val event = android.view.MotionEvent.obtain(0,10,action,dp(84).toFloat(),dp(y).toFloat(),0)
+            dispatchTouchEvent(event)
+            event.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN,836)
+        send(android.view.MotionEvent.ACTION_UP,610)
+        val title = label("COLLECTIONS")
+        val bounds = android.graphics.Rect()
+        title.getDrawingRect(bounds)
+        offsetDescendantRectToMyCoords(title,bounds)
+        val origin = (bounds.centerY()/density).toInt()
+        send(android.view.MotionEvent.ACTION_DOWN,origin)
+        send(android.view.MotionEvent.ACTION_UP,origin-100)
+        assertEquals("Search apps",input().hint)
+    }
+
+    @Test fun fiveSpacesFitAndPersist() = with(panel()) {
+        spacesEditor()
+        for (i in 1..5) {
+            tap("＋  Pin a Space")
+            val fields = tree().filterIsInstance<EditText>().toList()
+            fields[0].setText("Space $i")
+            fields[1].setText("https://example.org/space/$i")
+            tap("Save Space")
+        }
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text.toString().contains("Pin a Space") })
+        tap("Done")
+        render("five")
+        for (i in 1..5) assertTrue(label("Space $i").width > 0)
+        assertEquals(5,Settings(host).apply { load(emptyList()) }.spaces.size)
+    }
+    // Fixture uses the Android 14 framework's test-only constructors via Robolectric.
+    private fun installFixture(host: Activity, name: String, index: Int) {
+        val user = android.os.Process.myUserHandle()
+        val info = android.content.pm.ActivityInfo().apply {
+            packageName = "example.app$index"
+            this.name = "example.app$index.MainActivity"
+            nonLocalizedLabel = name
+            applicationInfo = host.applicationInfo
+            icon = android.R.drawable.sym_def_app_icon
+        }
+        val states = Class.forName("android.content.pm.IncrementalStatesInfo").constructors
+            .single { it.parameterCount == 3 }.newInstance(false,1f,0L)
+        val data = Class.forName("android.content.pm.LauncherActivityInfoInternal").constructors
+            .single { it.parameterCount == 3 }.newInstance(info,states,user)
+        val fixture = android.content.pm.LauncherActivityInfo::class.java.declaredConstructors
+            .single { it.parameterCount == 2 }.apply { isAccessible = true }
+            .newInstance(host,data) as android.content.pm.LauncherActivityInfo
+        val service = host.getSystemService(android.content.pm.LauncherApps::class.java)!!
+        org.robolectric.Shadows.shadowOf(service).addActivity(user,fixture)
+    }
+
+    @Test fun activityLoadsAppsAndSwitchesModes() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java)
+        val activity = controller.get()
+        listOf("Phone","WhatsApp","Messages","Tesla","Camera","Samsung Wallet")
+            .forEachIndexed { i,name -> installFixture(activity,name,i) }
+        controller.setup()
+        val panel = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as HomePanel
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        val until = System.nanoTime() + 3_000_000_000L
+        while (!panel.prefs.loaded && System.nanoTime() < until) {
+            main.idle()
+            Thread.yield()
+        }
+        assertTrue(panel.prefs.loaded)
+        assertEquals(6,panel.apps.size)
+        assertEquals(listOf("Phone","WhatsApp","Messages","Tesla"),
+            panel.prefs.dock.map { panel.byId(it)?.title })
+        panel.render("catalog")
+        panel.tap("Search or ask")
+        panel.input().setText("pay")
+        panel.render("search")
+        assertEquals("Samsung Wallet",panel.label("Samsung Wallet").text.toString())
+        assertEquals("Search apps",panel.input().hint)
+        panel.input().setText("What changed since this morning?")
+        assertEquals("Search apps",panel.input().hint)
+        panel.tap("Ask Muse")
+        panel.tap("Choose Muse app")
+        panel.render("choose-muse")
+        val picker = panel.tree().filterIsInstance<android.widget.ListView>().first()
+        picker.performItemClick(picker.getChildAt(0),0,0)
+        assertEquals("What changed since this morning?",panel.input().text.toString())
+        assertEquals("Ask Muse",panel.input().hint)
+        assertEquals("Copy & open Muse",panel.label("Copy & open Muse").text.toString())
+        assertTrue(panel.back())
+        panel.edit()
+        panel.tap("Favorite apps")
+        panel.render("favorites")
+        val list = panel.tree().filterIsInstance<android.widget.ListView>().first()
+        fun choose(name: String) {
+            val idx = panel.apps.indexOfFirst { it.title == name }
+            list.performItemClick(list.getChildAt(idx),idx,idx.toLong())
+        }
+        choose("Camera")
+        choose("Samsung Wallet")
+        panel.tap("Done   ·   5 / 5")
+        assertEquals("Camera",panel.byId(panel.prefs.dock.last())?.title)
+        assertEquals(5,Settings(activity).apply { load(emptyList()) }.dock.size)
+        controller.pause().stop().destroy()
+    }
+}

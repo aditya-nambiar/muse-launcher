@@ -1,0 +1,177 @@
+package dev.muse.home
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.view.*
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
+import android.widget.Space as SpaceView
+import dev.muse.home.Space
+import android.widget.LinearLayout.LayoutParams as LP
+
+const val FILL = -1
+const val WRAP = -2
+val bg = Color.rgb(14,16,25)
+val surface = Color.rgb(32,34,47)
+val ink = Color.rgb(245,244,253)
+val muted = Color.rgb(182,183,207)
+val accent = Color.rgb(198,182,255)
+val line = Color.rgb(53,55,73)
+
+class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : FrameLayout(host) {
+    val prefs = Settings(host)
+    val density = resources.displayMetrics.density
+    fun dp(n: Int) = if (n < 0) n else (n*density+.5f).toInt()
+    val font = Typeface.createFromAsset(resources.assets, "muse_dm.ttf")
+    val glyphs = resources.assets.open("muse_icons.tsv").bufferedReader().useLines {
+        it.map { row -> val (key, name, tags) = row.split('\t'); Glyph(key, name, tags) }.toList()
+    }
+    private val images = mutableMapOf<String,Bitmap>()
+    private fun bitmap(file: String) = images.getOrPut(file) {
+        resources.assets.open(file).use { BitmapFactory.decodeStream(it)!! }
+    }
+    var apps = listOf<AppEntry>()
+    private var returnTo: (() -> Unit)? = null
+    private var catalog: Catalog? = null
+    var navInset = 0
+    val content = FrameLayout(host)
+    val wallpaper = ImageView(host).apply {
+        setImageBitmap(bitmap("muse_horizon.png"))
+        scaleType = ImageView.ScaleType.FIT_XY
+    }
+    var onRefresh: (() -> Unit)? = null
+    init {
+        setBackgroundColor(bg)
+        addView(wallpaper, LayoutParams(FILL, dp(285)))
+        addView(content, LayoutParams(FILL,FILL))
+        setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            navInset = bars.bottom
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+            content.setPadding(bars.left, maxOf(bars.top,dp(36)), bars.right, maxOf(dp(20),navInset,keyboard))
+            insets
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestApplyInsets()
+        catalog = Catalog(host) { entries ->
+            apps = entries
+            prefs.load(entries)
+            val refresh = onRefresh
+            if (returnTo == null) home() else refresh?.invoke()
+        }.also { it.start() }
+    }
+
+    override fun onDetachedFromWindow() {
+        catalog?.stop()
+        catalog = null
+        super.onDetachedFromWindow()
+    }
+
+    fun notice(text: String) = Toast.makeText(host,text,Toast.LENGTH_SHORT).show()
+    fun back(): Boolean {
+        val fn = returnTo ?: return false
+        fn()
+        return true
+    }
+    fun show(view: View, onBack: (() -> Unit)? = null) {
+        requireNotNull(host.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(windowToken,0)
+        onRefresh = null
+        returnTo = onBack
+        wallpaper.visibility = if (onBack == null) VISIBLE else GONE
+        content.removeAllViews()
+        content.addView(view, LayoutParams(FILL,FILL))
+    }
+
+    fun open(app: AppEntry, voice: String = "") {
+        val service = catalog ?: return
+        try {
+            if (voice.isEmpty()) service.launch(app) else service.launchShortcut(app,voice)
+            if (returnTo != null) home()
+        } catch (_: RuntimeException) { notice("Unavailable. Check the app or shortcut in Edit home.") }
+    }
+    fun shortcuts(app: AppEntry) = runCatching { catalog?.shortcuts(app).orEmpty() }.getOrDefault(emptyList())
+    fun byId(id: String) = apps.find { it.id == id }
+    fun appIcon(app: AppEntry, size: Int = 36) = ImageView(host).apply {
+        layoutParams = LP(dp(size),dp(size))
+        catalog?.bind(this,app)
+    }
+    fun openSpace(space: Space) {
+        if (!validSpace(space.url)) return
+        try { host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(space.url)).addCategory(Intent.CATEGORY_BROWSABLE)) }
+        catch (_: RuntimeException) { notice("No app available to open this Space.") }
+    }
+
+    fun column() = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
+    fun row() = LinearLayout(host).apply { gravity = Gravity.CENTER_VERTICAL }
+    fun box(color: Int, radius: Int = 18, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1),stroke)
+    }
+
+    fun text(value: String, size: Int = 16, color: Int = ink, weight: Int = 450) = TextView(host).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(color)
+        typeface = Typeface.create(font,weight,false)
+        includeFontPadding = false
+        gravity = Gravity.CENTER_VERTICAL
+        letterSpacing = -0.015f
+    }
+    fun glyph(name: String, size: Int = 20, color: Int = ink) = ImageView(host).apply {
+        setImageBitmap(bitmap("muse/$name.png"))
+        setColorFilter(color)
+        layoutParams = LP(dp(size),dp(size))
+    }
+    fun button(title: String, primary: Boolean = false, action: () -> Unit) =
+        text(title,16,if (primary) bg else ink, if (primary) 650 else 500).apply {
+            gravity = Gravity.CENTER
+            background = box(if (primary) accent else surface,30)
+            setPadding(dp(10),dp(9),dp(10),dp(9))
+            minimumHeight = dp(48)
+            setOnClickListener { action() }
+        }
+
+    fun iconButton(key: String, label: String, action: () -> Unit) = glyph(key,48).apply {
+        contentDescription = label
+        setPadding(dp(13),dp(13),dp(13),dp(13))
+        setOnClickListener { action() }
+    }
+    fun LinearLayout.put(child: View, w: Int = FILL, h: Int = WRAP, weight: Float = 0f, top: Int = 0) {
+        addView(child,LP(dp(w),dp(h),weight).apply { topMargin = dp(top) })
+    }
+    fun LinearLayout.flex(child: View, h: Int = WRAP) = put(child,0,h,1f)
+    fun LinearLayout.gap(n: Int) = put(SpaceView(host),n,n)
+    fun LinearLayout.pad(x: Int = 24, y: Int = 0) = setPadding(dp(x),dp(y),dp(x),dp(y))
+    fun LinearLayout.rule() = put(View(host).apply { setBackgroundColor(line) }, FILL,1)
+    fun caption(label: String) = text(label.uppercase(),11,muted,650).apply { letterSpacing = .14f }
+    fun scroll(child: View) = ScrollView(host).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        addView(child,LayoutParams(FILL,WRAP))
+    }
+    fun page(title: String, goBack: () -> Unit, scrolling: Boolean = true): LinearLayout {
+        val c = column()
+        c.pad(24,8)
+        val nav = row()
+        nav.addView(iconButton("ArrowLeft","Back",goBack))
+        nav.flex(text(title,23,ink,550).apply { gravity = Gravity.CENTER })
+        nav.gap(48)
+        c.put(nav)
+        c.gap(16)
+        show(if (scrolling) scroll(c) else c,goBack)
+        return c
+    }
+
+    fun keyboard(field: EditText) {
+        field.requestFocus()
+        field.post { requireNotNull(host.getSystemService(InputMethodManager::class.java)).showSoftInput(field,0) }
+    }
+}

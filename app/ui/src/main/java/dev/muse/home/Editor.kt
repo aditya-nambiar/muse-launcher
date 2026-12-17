@@ -1,0 +1,223 @@
+package dev.muse.home
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
+import android.view.Gravity
+import android.view.View
+import android.widget.GridLayout
+import android.widget.LinearLayout
+
+private fun HomePanel.option(parent: LinearLayout, icon: String, title: String, detail: String = "", action: () -> Unit) {
+    val item = row()
+    item.pad(4,12)
+    item.minimumHeight = dp(62)
+    item.addView(glyph(icon,23,accent))
+    item.gap(14)
+    val label = column()
+    label.put(text(title,17,ink,500))
+    if (detail.isNotEmpty()) label.put(text(detail,13,muted),top=4)
+    item.flex(label)
+    item.addView(glyph("ChevronRight",17,muted))
+    item.setOnClickListener { action() }
+    parent.put(item)
+    parent.rule()
+}
+
+fun HomePanel.edit() {
+    val c = page("Edit home",::home)
+    option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
+    option(c,"Orbit","App groups","Choose names, icons and apps",::groupsEditor)
+    option(c,"Star","Favorite Spaces","Pin up to five links",::spacesEditor)
+    option(c,"Palette","Group icons",if (prefs.showIcons) "Shown" else "Hidden") {
+        prefs.showIcons = !prefs.showIcons
+        prefs.save()
+        edit()
+    }
+    option(c,"AudioLines","Muse shortcuts",byId(prefs.museId)?.label ?: "Select the Muse app",::museSetup)
+    option(c,"CalendarDays","Demo briefing",if (prefs.demo) "On · sample data only" else "Off") {
+        prefs.demo = !prefs.demo
+        prefs.pending = true
+        prefs.save()
+        edit()
+    }
+    if (prefs.demo && !prefs.pending) option(c,"ListChecks","Reset demo decision") {
+        prefs.pending = true
+        prefs.save()
+        home()
+    }
+    option(c,"House","Default home app","Choose your launcher in Android settings") {
+        runCatching { host.startActivity(Intent(AndroidSettings.ACTION_HOME_SETTINGS)) }
+            .onFailure { notice("Open Default apps in Android settings.") }
+    }
+    c.put(button("Done",true,::home),top=20)
+}
+
+fun HomePanel.museSetup() {
+    val c = page("Muse shortcuts",::edit)
+    val target = byId(prefs.museId)
+    option(c,"AudioLines","Muse app",target?.label ?: "Select an installed app") {
+        val list = page("Choose Muse app",::museSetup,false)
+        val input = field("Search apps")
+        list.put(input)
+        appList(list,input,{ apps }) { app ->
+            prefs.museId = app.id
+            prefs.voiceShortcut = ""
+            prefs.save()
+            museSetup()
+        }
+    }
+    if (target != null) {
+        c.put(caption("Voice shortcut"),top=22)
+        val available = shortcuts(target)
+        c.put(text(if (available.isEmpty())
+            "No shortcuts available. Android may require setting this launcher as Home. You can still open the app."
+            else "Only pick a shortcut that starts a Muse call. Otherwise leave this set to Open app.",14,muted),top=12)
+        fun setShortcut(id: String) {
+            prefs.voiceShortcut = id
+            prefs.save()
+            museSetup()
+        }
+        option(c,"Phone","Open app",if (prefs.voiceShortcut.isEmpty()) "Selected" else "") { setShortcut("") }
+        available.forEach { shortcut ->
+            option(c,"Mic",shortcut.shortLabel.toString(),
+                if (prefs.voiceShortcut == shortcut.id) "Selected" else "") { setShortcut(shortcut.id) }
+        }
+        option(c,"Minus","Remove app selection") {
+            prefs.museId = ""
+            setShortcut("")
+        }
+    }
+    c.put(button("Done",true,::home),top=18)
+}
+
+fun HomePanel.openMuse(voice: Boolean = false) {
+    val app = byId(prefs.museId)
+    if (app == null) museSetup() else open(app,if (voice) prefs.voiceShortcut else "")
+}
+
+fun HomePanel.groupsEditor() {
+    val c = page("App groups",::edit)
+    prefs.groups.forEachIndexed { i,g ->
+        option(c,g.icon,g.name,g.ids.size.toString() + " apps") { groupEditor(i) }
+    }
+    c.put(button("＋  Add group",true) { groupEditor(-1) },top=20)
+}
+
+private fun HomePanel.chooseIcon(cancel: () -> Unit, choose: (String) -> Unit) {
+    val c = page("Choose icon",cancel,false)
+    val query = field("Try gym, money or travel")
+    c.put(query)
+    val grid = GridLayout(host).apply { columnCount = 5 }
+    val empty = text("No icons found",15,muted)
+    c.put(empty,top=10)
+    c.put(scroll(grid),h=0,weight=1f,top=8)
+    fun render(q: String) {
+        grid.removeAllViews()
+        val matches = glyphs.search(q)
+        empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
+        for (icon in matches) {
+            val tile = column()
+            tile.gravity = Gravity.CENTER
+            tile.addView(glyph(icon.key,23))
+            tile.gap(5)
+            tile.put(text(icon.name,11).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            tile.setOnClickListener { choose(icon.key) }
+            val lp = GridLayout.LayoutParams()
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED,GridLayout.FILL,1f)
+            lp.width = 0
+            lp.height = dp(70)
+            grid.addView(tile,lp)
+        }
+    }
+    query.watch { render(it) }
+    render("")
+}
+
+private fun HomePanel.confirmRemoval(label: String, action: () -> Unit) {
+    AlertDialog.Builder(host,android.R.style.Theme_Material_Dialog_Alert)
+        .setTitle("Remove $label from Home?")
+        .setNegativeButton("Cancel",null)
+        .setPositiveButton("Remove") { _,_ -> action() }.show()
+}
+
+fun HomePanel.groupEditor(index: Int, draft: Group = prefs.groups.getOrNull(index) ?: Group("","LayoutGrid",emptyList())) {
+    val c = page(if (index == -1) "New group" else "Edit group",::groupsEditor)
+    val name = field("Group name",draft.name)
+    c.put(name)
+    fun current() = draft.copy(name = name.text.toString().trim())
+    option(c,draft.icon,"Group icon","Search 72 icons") {
+        val saved = current()
+        chooseIcon({ groupEditor(index,saved) }) { groupEditor(index,saved.copy(icon=it)) }
+    }
+    option(c,"LayoutGrid","Apps in this group",draft.ids.mapNotNull { byId(it)?.title }.joinToString(" · ").ifBlank { "Choose apps" }) {
+        val saved = current()
+        chooseApps("Choose apps",draft.ids,Int.MAX_VALUE,{ groupEditor(index,saved) }) {
+            groupEditor(index,saved.copy(ids=it))
+        }
+    }
+    c.put(button("Save group",true) {
+        val item = current()
+        if (item.name.isEmpty()) name.error = "Enter a name"
+        else {
+            prefs.groups = prefs.groups.toMutableList().apply { if (index < 0) add(item) else set(index,item) }
+            prefs.save()
+            groupsEditor()
+        }
+    },top=24)
+    if (index >= 0) c.put(button("Delete group") {
+        confirmRemoval(draft.name) {
+            prefs.groups = prefs.groups.filterIndexed { i,_ -> i != index }
+            prefs.save()
+            groupsEditor()
+        }
+    },top=14)
+}
+
+fun HomePanel.spacesEditor() {
+    val c = page("Favorite Spaces",::edit)
+    c.put(text("Add up to five HTTPS links you’ve copied from Muse. Each opens in the app or browser Android chooses.",15,muted))
+    prefs.spaces.forEachIndexed { i,s ->
+        option(c,s.icon,s.name,java.net.URI(s.url).host.orEmpty()) { spaceEditor(i) }
+    }
+    if (prefs.spaces.size < MAX_PINS) c.put(button("＋  Pin a Space",true) { spaceEditor(-1) },top=20)
+    c.put(button("Done",false,::home),top=12)
+}
+
+private fun HomePanel.spaceEditor(index: Int, draft: Space = prefs.spaces.getOrNull(index) ?: Space("","Star","")) {
+    val c = page("Space shortcut",::spacesEditor)
+    val name = field("Name",draft.name)
+    val url = field("HTTPS link",draft.url)
+    url.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+    c.put(name)
+    c.put(url,top=12)
+    fun current() = draft.copy(name=name.text.toString().trim(),url=url.text.toString().trim())
+    option(c,draft.icon,"Icon") {
+        val item = current()
+        chooseIcon({ spaceEditor(index,item) }) { spaceEditor(index,item.copy(icon=it)) }
+    }
+    c.put(button("Save Space",true) {
+        val item = current()
+        when {
+            item.name.isEmpty() -> name.error = "Enter a name"
+            !validSpace(item.url) -> url.error = "Use a valid HTTPS link"
+            index < 0 && prefs.spaces.size >= MAX_PINS -> notice("Remove a Space first.")
+            else -> {
+                prefs.spaces = prefs.spaces.toMutableList().apply { if (index < 0) add(item) else set(index,item) }
+                prefs.save()
+                spacesEditor()
+            }
+        }
+    },top=20)
+    if (index >= 0) c.put(button("Unpin Space") {
+        confirmRemoval(draft.name) {
+            prefs.spaces = prefs.spaces.filterIndexed { i,_ -> i != index }
+            prefs.save()
+            spacesEditor()
+        }
+    },top=12)
+}

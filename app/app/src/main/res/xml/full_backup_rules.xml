@@ -5,4 +5,5 @@
     <include domain="sharedpref" path="."/>
     <exclude domain="sharedpref" path="nextcloud.xml" />
     <exclude domain="sharedpref" path="owncloud.xml" />
+    <exclude domain="sharedpref" path="muse_home_v1.xml" />
 </full-backup-content>

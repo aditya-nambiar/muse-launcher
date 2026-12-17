@@ -1,100 +1,45 @@
-# Kvaesitso
+# Muse Home · Eclipse
 
-<img src="https://raw.githubusercontent.com/MM2-0/Kvaesitso/main/assets/icons/ic_launcher.png" width="128">
+An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-0/Kvaesitso). Eclipse runs on Android 11 and newer. The Android 8–10 fallback is Kvaesitso's original home screen. This is an independent project.
 
-Kvaesitso is a search focused, free and open source launcher for Android.
+**Integration status** — The briefing and decision card use local demo data. Approve and Dismiss clear the example on this device. They never send messages, modify a calendar, or authorize an action. Live pairing, push updates, and the agent's decision queue are pending. Consequential actions require approval in Muse.
 
-[Website and documentation](https://kvaesitso.mm20.de)
+## Install on a Galaxy phone
 
-## Installation
+1. Open the signed Eclipse test APK on the phone using **My Files → Downloads**. If asked, allow installation for that source only, then revoke that permission after installing.
+2. Open **Muse Home · Eclipse**. You can try it before changing your default. The home screen works without enabling accessibility or notification access.
+3. Hold the clock to open **Edit home**. Pick favorites and groups, add Space links, select the Muse app, or switch off the demo.
+4. When ready, choose **Settings → Apps → Choose default apps → Home app → Muse Home · Eclipse**. To switch back, select **One UI Home** in the same menu.
 
-Kvaesitso can be installed on Android devices running Android 8.0 or higher, but a Google Pixel
-device running Android 11 or higher is recommended for the best experience.
+## Controls
 
-> [!IMPORTANT]
-> Kvaesitso is not signed with a verified developer's key. You need to allow apps from unverified
-> developers in order to install it.
->
-> See [https://support.google.com/android/answer/17588095](https://support.google.com/android/answer/17588095)
+- Tap **All apps** or swipe up starting on **Collections**. The bottom edge stays free for system gestures and Samsung Wallet. Verify Wallet Quick Access on your own device.
+- **Search or ask** opens local app search. **Ask Muse** lets you explicitly copy a question and open the selected app to paste it. Selecting an app never sends the question.
+- Pin up to five apps and five HTTPS links to Spaces. Android supplies installed app icons. Hold a group to edit its name, apps, or icon. Search the 72 group icons by name or keyword.
+- Hold the Muse button to choose an installed app and, if it exposes a suitable call shortcut, select it. **More** in the drawer opens Kvaesitso search.
 
+## Build the Kvaesitso fork
 
-### Using an F-Droid client and MM20's repo
+Use JDK 21, Android SDK platform 37.2, and build tools 37.0.0. Configure the SDK using ANDROID_HOME or local.properties. Run these commands from the repository root.
 
-The preferred way of installation is using the [F-Droid](https://f-droid.org) application. That way
-you will always be notified about updates. Kvaesitso is available in the official F-Droid
-repository, but all features depending on non-foss external APIs were removed.
-For feature-complete builds you can add [MM20's repository](https://fdroid.mm20.de). Just scan the
-code below or open
-the link on your phone:
-
-<img src="https://fdroid.mm20.de/repo/index.png" width="150" alt="QR code">
-
-https://fdroid.mm20.de/repo/
-
-The same version is also available
-in [IzzyOnDroid's repository](https://apt.izzysoft.de/fdroid/index/apk/de.mm20.launcher2.release).
-
-### Manual installation
-
-You can also download the latest release from
-the [releases page](https://github.com/MM2-0/Kvaesitso/releases/latest) and install it manually.
-
-## Report issues
-
-If you notice any bugs or issues create a new issue in
-the [issue tracker](https://github.com/MM2-0/Kvaesitso/issues). Before you do, please search the
-existing issues for any similar issues. Please include any relevant information such as steps to
-reproduce, stack traces, logs, and device information. These information can be founder under
-Settings > Debug > Crash reporter and Settings > Debug > Export debug information.
-
-## Feature requests
-
-If you have an idea for a new feature, just create a new issue. However, there is no guarantee that
-they will be implemented.
-
-## Contribute
-
-Contributions are always welcome. If you want to fix any existing issues just create a new pull
-request. If you plan to implement any (bigger) new features, please
-create an issue first so we can discuss if and how this feature should be implemented.
-
-If you want to help translating,
-see [how to translate the project.](https://kvaesitso.mm20.de/docs/contributor-guide/i18n)
-
-<a href="https://i18n.mm20.de/engage/kvaesitso/">
-<img src="https://i18n.mm20.de/widgets/kvaesitso/-/287x66-grey.png" alt ="Translation Status">
-</a>
-
-## Links
-
-- User guide: https://kvaesitso.mm20.de/docs/user-guide
-- F-Droid-Repository: https://fdroid.mm20.de
-
-## Thanks to
-
-- [@EliotAku](https://github.com/EliotAku) for the app icon
-- All [translators and code contributors](https://github.com/MM2-0/Kvaesitso/graphs/contributors)
-
-## License
-
-This software is free software licensed under the GNU General Public License 3.0.
-
+```sh
+./gradlew :app:app:assembleDefaultDebug
+adb install -r app/app/build/outputs/apk/default/debug/app-default-debug.apk
 ```
 
-Copyright (C) 2021–2026 MM2-0 and the Kvaesitso contributors
+The test package is `de.mm20.launcher2.muse`. Updates require the same signing key. A build made with another developer's debug key cannot update an existing installation in place. Keep your signing material private.
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+## Test the shared home screen
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+The small preview project reuses the Kotlin files in [app/ui](app/ui/src/main/java/dev/muse/home) and the same assets. It uses SDK platform 36.1. Its independent package, `dev.muse.home`, has separate preferences and omits the Kvaesitso services.
 
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
+```sh
+./gradlew -p muse-preview :app:testDebugUnitTest
+./gradlew -p muse-preview :app:assembleDebug
 ```
 
-The plugin SDK modules (`plugins/sdk` and `core/shared`) are licensed under the Apache License 2.0.
+The Robolectric tests use Android 14 at 390 × 844 dp. They exercise app discovery, search modes, gesture handling, favorites, group editing, and local demo actions. They do not exercise the Samsung Wallet overlay or a live Muse account.
+
+## Credits
+
+See the [original Kvaesitso documentation](KVAESITSO.md) for upstream details. This fork retains the [GPL license](LICENSE.txt). The bundled [DM Sans font](app/ui/src/main/assets/DM-Sans-OFL.txt) and [Lucide icons](app/ui/src/main/assets/Lucide-license.txt) have separate licenses.
