@@ -23,6 +23,13 @@ val line = Color.rgb(53,55,73)
 
 class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : FrameLayout(host) {
     val prefs = Settings(host)
+    internal val briefing = Briefing(this)
+    internal var wasDefault = false
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && prefs.loaded && (briefing.refreshNeeded() || wasDefault != isHomeApp())) home()
+    }
+
     val density = resources.displayMetrics.density
     fun dp(n: Int) = if (n < 0) n else (n*density+.5f).toInt()
     val font = Typeface.createFromAsset(resources.assets, "muse_dm.ttf")
@@ -59,6 +66,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         requestApplyInsets()
+        briefing.start()
         catalog = Catalog(host) { entries ->
             apps = entries
             prefs.load(entries)
@@ -68,6 +76,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
 
     override fun onDetachedFromWindow() {
+        briefing.stop()
         catalog?.stop()
         catalog = null
         super.onDetachedFromWindow()

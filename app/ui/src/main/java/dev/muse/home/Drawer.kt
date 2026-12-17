@@ -85,12 +85,13 @@ fun HomePanel.drawer(focus: Boolean, draft: String? = null) {
     val area = appList(c,input,{ apps }) { open(it) }
     val ask = column()
     ask.put(text("Ask Muse",24,ink,550))
-    val configured = byId(prefs.museId) != null
-    ask.put(text(if (configured) "Copy your question and paste it in Muse. Nothing is sent automatically."
+    val configured = museApp() != null
+    val share = museIntent(android.content.Intent.ACTION_SEND) != null
+    ask.put(text(if (share) "Share this text with the Muse app." else if (configured) "Copy your question and paste it in Muse. Nothing is sent automatically."
         else "Choose the Muse app once. Your question will stay here until you copy it.",16,muted),top=10)
-    ask.put(button(if (configured) "Copy & open Muse" else "Choose Muse app",true) {
+    ask.put(button(if (share) "Share with Muse" else if (configured) "Copy & open Muse" else "Choose Muse app",true) {
         val q = input.text.toString().trim()
-        val target = byId(prefs.museId)
+        val target = museApp()
         when {
             target == null -> {
                 val list = page("Choose Muse app",{ drawer(true,input.text.toString()) },false)
@@ -103,21 +104,25 @@ fun HomePanel.drawer(focus: Boolean, draft: String? = null) {
                     drawer(true,input.text.toString())
                 }
             }
-            q.isBlank() -> keyboard(input)
+            q.isBlank() -> openMuse()
+            share -> museIntent(android.content.Intent.ACTION_SEND,q)?.let(::launchMuse)
+                ?: notice("Sharing to Muse is unavailable.")
             else -> {
                 requireNotNull(host.getSystemService(ClipboardManager::class.java)).setPrimaryClip(ClipData.newPlainText("Question",q))
                 open(target)
             }
         }
     },top=20)
-    c.put(ask,h=0,weight=1f)
-    ask.visibility = View.GONE
+    val askPage = scroll(ask)
+    c.put(askPage,h=0,weight=1f)
+
+    askPage.visibility = View.GONE
     val modes = row()
     val appsButton = button("Apps",true) {}
     val museButton = button("Ask Muse") {}
     fun select(muse: Boolean) {
         area.visibility = if (muse) View.GONE else View.VISIBLE
-        ask.visibility = if (muse) View.VISIBLE else View.GONE
+        askPage.visibility = if (muse) View.VISIBLE else View.GONE
         input.hint = if (muse) "Ask Muse" else "Search apps"
         listOf(appsButton,museButton).forEachIndexed { index,btn ->
             val active = (index == 1) == muse

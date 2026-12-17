@@ -1,8 +1,6 @@
 package dev.muse.home
 
 import android.app.AlertDialog
-import android.content.Intent
-import android.provider.Settings as AndroidSettings
 import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
@@ -34,28 +32,15 @@ fun HomePanel.edit() {
         prefs.save()
         edit()
     }
-    option(c,"AudioLines","Muse shortcuts",byId(prefs.museId)?.label ?: "Select the Muse app",::museSetup)
-    option(c,"CalendarDays","Demo briefing",if (prefs.demo) "On · sample data only" else "Off") {
-        prefs.demo = !prefs.demo
-        prefs.pending = true
-        prefs.save()
-        edit()
-    }
-    if (prefs.demo && !prefs.pending) option(c,"ListChecks","Reset demo decision") {
-        prefs.pending = true
-        prefs.save()
-        home()
-    }
-    option(c,"House","Default home app","Choose your launcher in Android settings") {
-        runCatching { host.startActivity(Intent(AndroidSettings.ACTION_HOME_SETTINGS)) }
-            .onFailure { notice("Open Default apps in Android settings.") }
-    }
+    option(c,"AudioLines","Muse shortcuts",museApp()?.label ?: "Select the Muse app",::museSetup)
+    option(c,"CalendarDays","Briefing widget",if (briefing.hasWidget()) "Change or remove" else "Use a Muse Space or Feed",::briefingSetup)
+    option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)
 }
 
 fun HomePanel.museSetup() {
     val c = page("Muse shortcuts",::edit)
-    val target = byId(prefs.museId)
+    val target = museApp()
     option(c,"AudioLines","Muse app",target?.label ?: "Select an installed app") {
         val list = page("Choose Muse app",::museSetup,false)
         val input = field("Search apps")
@@ -67,7 +52,10 @@ fun HomePanel.museSetup() {
             museSetup()
         }
     }
-    if (target != null) {
+    if (museIntent(CALL) != null && prefs.voiceShortcut.isEmpty()) {
+        option(c,"Phone","Call Muse","Use Muse’s voice action on Home") { openMuse(true) }
+        option(c,"AudioLines","Open chat") { openMuse() }
+    } else if (target != null) {
         c.put(caption("Voice shortcut"),top=22)
         val available = shortcuts(target)
         c.put(text(if (available.isEmpty())
@@ -91,9 +79,17 @@ fun HomePanel.museSetup() {
     c.put(button("Done",true,::home),top=18)
 }
 
-fun HomePanel.openMuse(voice: Boolean = false) {
-    val app = byId(prefs.museId)
-    if (app == null) museSetup() else open(app,if (voice) prefs.voiceShortcut else "")
+fun HomePanel.briefingSetup() {
+    val c = page("Briefing widget",::home)
+    val space = briefing.available(SPACE)
+    val feed = briefing.available(FEED)
+    if (space) option(c,"LayoutGrid","Muse Space","Choose your dashboard in Muse. Tap its snapshot on Home to open it.") { briefing.choose(SPACE) }
+    if (feed) option(c,"ListChecks","Muse Feed","Show scheduled posts from Muse.") { briefing.choose(FEED) }
+    if (!space && !feed) {
+        c.put(text("No Muse widgets found. Install Muse in your personal profile, then return here.",16,muted))
+        c.put(button("Muse shortcuts",false,::museSetup),top=16)
+    }
+    if (briefing.hasWidget()) c.put(button("Remove widget") { briefing.remove() },top=20)
 }
 
 fun HomePanel.groupsEditor() {

@@ -59,15 +59,14 @@ class HomeTest {
         bitmap.recycle()
     }
 
-    @Test fun demoChangesOnlyLocalState() = with(panel()) {
-        render("pending")
-        tap("Approve")
-        render("quiet")
-        assertFalse(prefs.pending)
-        assertFalse(tree().filterIsInstance<TextView>().any { it.text.toString()=="Approve" })
-        val restored = Settings(host).apply { load(emptyList()) }
-        assertFalse(restored.pending)
-        assertTrue(restored.demo)
+    @Test fun noSampleContentOrPhantomActions() = with(panel()) {
+        render("unconfigured")
+        assertFalse(tree().filterIsInstance<TextView>().any {
+            it.text.contains("Demo") || it.text.contains("meeting") || it.text == "Approve"
+        })
+        tap("Set up Muse")
+        assertTrue(back())
+        home()
         tap("All apps")
         render("drawer")
         tap("Ask Muse")
@@ -76,6 +75,22 @@ class HomeTest {
         assertEquals("Search apps",input().hint)
         assertTrue(back())
         assertFalse(back())
+    }
+
+    @Test fun previousInstallKeepsCustomGroupsButDropsSampleDecisions() = with(panel()) {
+        val store = host.getSharedPreferences("muse_home_v1",Activity.MODE_PRIVATE)
+        prefs.groups = listOf(Group("Exercise","Dumbbell",emptyList()))
+        prefs.save()
+        val old = org.json.JSONObject(store.getString("config",null)!!)
+            .put("pending",true).put("demo",true)
+        store.edit().putString("config",old.toString()).apply()
+        val updated = HomePanel(host)
+        updated.prefs.load(emptyList())
+        updated.home()
+        assertEquals("Exercise",updated.label("Exercise").text.toString())
+        assertFalse(updated.tree().filterIsInstance<TextView>().any { it.text == "Approve" })
+        updated.prefs.save()
+        assertFalse(org.json.JSONObject(store.getString("config",null)!!).has("demo"))
     }
 
     @Test fun renameAndIconSurviveNavigation() = with(panel()) {
@@ -94,7 +109,7 @@ class HomeTest {
         assertEquals("Dumbbell",restored.groups.single { it.name == "Focus" }.icon)
     }
 
-    @Test fun clockEditsGroupsAndDemoCanBeDisabled() = with(panel()) {
+    @Test fun clockEditsGroupsAndExposesWidgetSetup() = with(panel()) {
         val clockParent = tree().filterIsInstance<android.widget.TextClock>().first().parent as View
         assertTrue(clockParent.performLongClick())
         tap("App groups")
@@ -109,9 +124,9 @@ class HomeTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(4,prefs.groups.size)
         assertTrue(back())
-        tap("Demo briefing")
-        tap("Done")
-        assertFalse(prefs.demo)
+        tap("Briefing widget")
+        assertTrue(tree().filterIsInstance<TextView>().any { it.text.startsWith("No Muse widgets") })
+        assertTrue(back())
         assertEquals("Set up Muse",label("Set up Muse").text.toString())
     }
 

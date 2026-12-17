@@ -1,6 +1,5 @@
 package dev.muse.home
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.Gravity
@@ -38,24 +37,6 @@ private fun HomePanel.clock(pattern: String, format24: String, size: Int, weight
         gravity = Gravity.CENTER
         includeFontPadding = false
     }
-
-private fun HomePanel.decision() = column().apply {
-    background = box(Color.rgb(33,33,52),21,Color.rgb(75,66,102))
-    pad(16,15)
-    put(text("Block 10:30–11:30 for focus?",18,ink,600))
-    put(text("It’s your only free hour before lunch.",14,muted),top=4)
-    val actions = row()
-    fun decide(yes: Boolean) {
-        prefs.pending = false
-        prefs.save()
-        home()
-        notice(if (yes) "Demo approved. No calendar changes." else "Demo dismissed")
-    }
-    actions.flex(button("Dismiss") { decide(false) }.apply { background = box(0xff333347.toInt(),28) })
-    actions.gap(10)
-    actions.flex(button("Approve",true) { decide(true) })
-    put(actions,top=16)
-}
 
 private fun HomePanel.collectionsHeader(): View {
     val header = row()
@@ -102,33 +83,22 @@ fun HomePanel.home() {
     time.put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
     time.setOnLongClickListener { edit(); true }
     c.put(time,top=6)
-    c.gap(28)
+    wasDefault = isHomeApp()
+    c.gap(if (wasDefault) 24 else 8)
+    if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
     val badge = row()
     badge.gravity = Gravity.CENTER
     badge.addView(glyph("AudioLines",20,accent))
     badge.gap(6)
-    badge.put(text(if (prefs.demo) "Muse · Demo" else "Muse",16,accent,650),WRAP)
-    if (prefs.demo && prefs.pending) {
-        badge.gap(12)
-        badge.put(text("NEEDS YOU",10,ink,650).apply {
-            background = box(0xff392f55.toInt(),14)
-            letterSpacing = .09f
-            setPadding(dp(11),dp(4),dp(11),dp(4))
-        },WRAP)
+    badge.put(text(if (museApp() == null) "Set up Muse" else "Open Muse",16,accent,650),WRAP)
+    badge.setOnClickListener { openMuse() }
+    c.put(badge,h=48)
+    val height = (resources.configuration.screenHeightDp - if (wasDefault) 633 else 671).coerceIn(132,220)
+    val widget = briefing.view(height)
+    if (widget != null) c.put(widget,h=height)
+    else if (briefing.available(SPACE) || briefing.available(FEED) || briefing.hasWidget()) {
+        c.put(button("Choose briefing widget") { briefingSetup() },top=8)
     }
-    c.put(badge,h=26)
-    val headline = when {
-        prefs.demo -> "Your meeting brief is ready."
-        byId(prefs.museId) == null -> "Set up Muse"
-        else -> "Open Muse"
-    }
-    c.put(text(headline,21,ink,500).apply {
-        gravity = Gravity.CENTER
-        setOnClickListener { openMuse() }
-    },top=5)
-    c.put(text(if (prefs.demo) "First meeting 9:00   ·   Leave by 8:25   ·   Rain at 10"
-        else "Live briefing is not connected",14,muted).apply { gravity = Gravity.CENTER },top=7)
-    if (prefs.demo && prefs.pending) c.put(decision(),top=18)
     // Quiet mornings leave the daily controls anchored within thumb reach.
     c.put(View(host),h=18,weight=1f)
     val spaces = row()
@@ -201,7 +171,7 @@ fun HomePanel.home() {
     call.background = box(accent,32)
     call.addView(glyph("AudioLines",22,bg))
     call.gap(7)
-    val voice = prefs.voiceShortcut.isNotEmpty()
+    val voice = museIntent(CALL) != null || (prefs.voiceShortcut.isNotEmpty() && byId(prefs.museId) != null)
     call.put(text(if (voice) "Call Muse" else "Muse",16,bg,650),WRAP)
     call.setOnClickListener { openMuse(voice) }
     call.setOnLongClickListener { museSetup(); true }

@@ -13,8 +13,6 @@ class Settings(ctx: Context) {
     var groups = listOf<Group>()
     var spaces = listOf<Space>()
     var showIcons = true
-    var demo = true
-    var pending = true
     var museId = ""
     var voiceShortcut = ""
     var loaded = false
@@ -42,8 +40,6 @@ class Settings(ctx: Context) {
                     Space(it.getString("name"),it.getString("icon"),it.getString("url"))
                 }.filter { validSpace(it.url) }.take(MAX_PINS)
                 showIcons = o.optBoolean("icons",true)
-                demo = o.optBoolean("demo",true)
-                pending = o.optBoolean("pending",true)
                 museId = o.optString("muse","")
                 voiceShortcut = o.optString("voice","")
             }
@@ -61,7 +57,7 @@ class Settings(ctx: Context) {
             .put("spaces",JSONArray(spaces.map {
                 JSONObject().put("name",it.name).put("icon",it.icon).put("url",it.url)
             }))
-            .put("icons",showIcons).put("demo",demo).put("pending",pending)
+            .put("icons",showIcons)
             .put("muse",museId).put("voice",voiceShortcut)
         prefs.edit().putString("config",obj.toString()).apply()
     }

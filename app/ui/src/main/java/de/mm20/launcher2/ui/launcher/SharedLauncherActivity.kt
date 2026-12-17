@@ -96,6 +96,10 @@ abstract class SharedLauncherActivity(
 
     @android.annotation.TargetApi(30)
     private fun installMuseHome() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         val panel = dev.muse.home.HomePanel(this) {
             startActivity(Intent(this, de.mm20.launcher2.ui.assistant.AssistantActivity::class.java))
         }

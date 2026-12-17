@@ -52,6 +52,8 @@
             android:name="android.webkit.WebView.MetricsOptOut"
             android:value="true" />
 
+        <activity android:name="dev.muse.home.BriefingSetupActivity"
+            android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".activity.AddItemActivity"
             android:exported="true"
