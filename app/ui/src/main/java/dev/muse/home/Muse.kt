@@ -61,3 +61,43 @@ internal fun HomePanel.chooseHome() {
     runCatching { host.startActivity(Intent(SystemSettings.ACTION_HOME_SETTINGS)) }
         .onFailure { notice("Open Default apps in Android settings.") }
 }
+
+internal fun HomePanel.pinnedSpaces(): List<android.content.pm.ShortcutInfo> {
+    val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
+        ?: return emptyList()
+    return shortcuts(app).filter {
+        it.isPinned && it.isEnabled && it.id.startsWith("aura_space_")
+    }
+}
+
+// Store a shortcut actually published by Muse. Never infer a launch URI from a title.
+internal fun HomePanel.spaceShortcuts(): Map<Int,String> {
+    val pinned = pinnedSpaces()
+    val bindings = host.getSharedPreferences("muse_space_shortcuts",0)
+    return briefing.pinned.mapNotNull { pin ->
+        val key = pin.id.toString()
+        val previous = bindings.getString(key,null)
+        val shortcut = matchPinnedSpace(pin.name,previous,pinned.map {
+            SpaceTarget(it.id,it.shortLabel?.toString(),it.longLabel?.toString())
+        }) ?: return@mapNotNull null
+        if (previous != shortcut) bindings.edit().putString(key,shortcut).apply()
+        pin.id to shortcut
+    }.toMap()
+}
+
+internal fun HomePanel.launchSpacePin(pin: WidgetPin, shortcut: String?) {
+    val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
+    if (shortcut != null && app != null) {
+        try {
+            host.getSystemService(android.content.pm.LauncherApps::class.java)!!
+                .startShortcut(MUSE_PACKAGE,shortcut,null,null,app.info.user)
+            return
+        } catch (_: RuntimeException) {
+            notice("Shortcut unavailable. Showing its snapshot.")
+        }
+    }
+    if (briefing.hasPrimary) {
+        val preview = briefing.preview(pin.id) ?: return notice("Space unavailable. Check Favorite Spaces.")
+        page(pin.name,::home).put(preview,h=briefing.height)
+    } else briefing.select(pin.id)
+}

@@ -30,4 +30,16 @@ class RulesTest {
         check(icons.search("money").isNotEmpty())
         println("Home rules and icon checks passed.")
     }
+
+    @org.junit.Test fun useOnlyUnambiguousPinnedSpaces() {
+        val first = SpaceTarget("a","Daily","Daily Dashboard")
+        val second = SpaceTarget("b","Daily","Daily Review")
+        val both = listOf(first,second)
+        check(matchPinnedSpace("Daily",null,both) == null)
+        check(matchPinnedSpace("daily dashboard",null,both) == "a")
+        check(matchPinnedSpace("Renamed","a",both) == "a")
+        check(matchPinnedSpace("Daily Review","missing",both) == null)
+        check(matchPinnedSpace("Daily Review","",both) == null)
+        check(matchPinnedSpace("Unrelated",null,both) == null)
+    }
 }

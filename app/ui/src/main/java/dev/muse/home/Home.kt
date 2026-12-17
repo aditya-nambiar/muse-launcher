@@ -103,6 +103,7 @@ fun HomePanel.home() {
     val spaces = row()
     val pinned = prefs.spaces
     val snapshots = briefing.pinned
+    val direct = spaceShortcuts()
     val count = snapshots.size + pinned.size
     if (count == 0) {
         spaces.flex(caption("Spaces"),48)
@@ -115,7 +116,7 @@ fun HomePanel.home() {
     }
     snapshots.forEachIndexed { index,pin ->
         if (index > 0) spaces.gap(5)
-        val active = pin.id == briefing.selected
+        val active = pin.id !in direct && pin.id == briefing.selected
         val tab = text(pin.name,if (count > 4) 11 else 13,if (active) bg else ink,550).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -123,7 +124,7 @@ fun HomePanel.home() {
             setPadding(dp(3),0,dp(3),0)
             background = box(if (active) accent else surface,15)
             isSelected = active
-            setOnClickListener { briefing.select(pin.id) }
+            setOnClickListener { launchSpacePin(pin,direct[pin.id]) }
             setOnLongClickListener { spacesEditor(); true }
         }
         spaces.flex(tab,56)
@@ -177,25 +178,34 @@ fun HomePanel.home() {
     }
     c.put(dock,top=20)
     val controls = row()
-    val search = row()
-    search.pad(18)
-    search.background = box(surface,32,line)
-    search.addView(glyph("Search",20))
-    search.gap(10)
-    search.flex(text("Search or ask",16,muted))
-    search.setOnClickListener { drawer(true) }
-    controls.flex(search,60)
-    controls.gap(10)
-    val call = row()
-    call.gravity = Gravity.CENTER
-    call.background = box(accent,32)
-    call.addView(glyph("AudioLines",22,bg))
-    call.gap(7)
-    val voice = museIntent(CALL) != null || (prefs.voiceShortcut.isNotEmpty() && byId(prefs.museId) != null)
-    call.put(text(if (voice) "Call Muse" else "Muse",16,bg,650),WRAP)
-    call.setOnClickListener { openMuse(voice) }
-    call.setOnLongClickListener { museSetup(); true }
-    controls.put(call,if (resources.configuration.screenWidthDp >= 370) 130 else 104,60)
+    val nativeAsk = briefing.askView()
+    if (nativeAsk != null) {
+        val appsButton = iconButton("Search","Search or ask") { drawer(true) }
+        appsButton.background = box(surface,28)
+        controls.put(appsButton,54,54)
+        controls.gap(10)
+        controls.flex(nativeAsk,60)
+    } else {
+        val search = row()
+        search.pad(18)
+        search.background = box(surface,32,line)
+        search.addView(glyph("Search",20))
+        search.gap(10)
+        search.flex(text("Search or ask",16,muted))
+        search.setOnClickListener { drawer(true) }
+        controls.flex(search,60)
+        controls.gap(10)
+        val call = row()
+        call.gravity = Gravity.CENTER
+        call.background = box(accent,32)
+        call.addView(glyph("AudioLines",22,bg))
+        call.gap(7)
+        val voice = museIntent(CALL) != null || (prefs.voiceShortcut.isNotEmpty() && byId(prefs.museId) != null)
+        call.put(text(if (voice) "Call Muse" else "Muse",16,bg,650),WRAP)
+        call.setOnClickListener { openMuse(voice) }
+        call.setOnLongClickListener { museSetup(); true }
+        controls.put(call,if (resources.configuration.screenWidthDp >= 370) 130 else 104,60)
+    }
     c.put(controls,top=20)
     c.gap(10)
     show(scroll(c))

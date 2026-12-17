@@ -28,3 +28,13 @@ fun drawerSwipe(y: Float, height: Float, inset: Float, dx: Float, dy: Float) =
     y < height - maxOf(40f, inset) && dy < -36f && -dy > kotlin.math.abs(dx) * 1.3f
 
 fun List<Glyph>.search(q: String) = filter { matches(it.name + " " + it.tags + " " + it.key, q) }
+
+internal data class SpaceTarget(val id: String, val short: String?, val long: String?)
+
+internal fun matchPinnedSpace(name: String, previous: String?, targets: List<SpaceTarget>): String? {
+    // Keep a renamed Space bound to its original ID. A missing ID falls back to the widget.
+    if (previous != null) return targets.singleOrNull { it.id == previous }?.id
+    return targets.singleOrNull {
+        it.short?.trim().equals(name,true) || it.long?.trim().equals(name,true)
+    }?.id
+}

@@ -26,13 +26,18 @@ fun HomePanel.edit() {
     val c = page("Edit home",::home)
     option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
     option(c,"Orbit","App groups","Choose names, icons and apps",::groupsEditor)
-    option(c,"Star","Favorite Spaces","Pin up to five links",::spacesEditor)
+    option(c,"Star","Favorite Spaces","Pin up to five Spaces",::spacesEditor)
     option(c,"Palette","Group icons",if (prefs.showIcons) "Shown" else "Hidden") {
         prefs.showIcons = !prefs.showIcons
         prefs.save()
         edit()
     }
     option(c,"AudioLines","Muse shortcuts",museApp()?.label ?: "Select the Muse app",::museSetup)
+    if (briefing.askId != 0) option(c,"Mic","Remove Muse Ask Bar","Restore the search and Muse buttons") {
+        briefing.removeAsk()
+    } else if (briefing.available(ASK)) option(c,"Mic","Use Muse Ask Bar","Keep app search beside Muse’s own widget") {
+        briefing.choose(ASK)
+    }
     option(c,"CalendarDays","Briefing widget",if (briefing.hasPrimary) "Change or remove" else "Use a Muse Space or Feed",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)
@@ -57,7 +62,7 @@ fun HomePanel.museSetup() {
         option(c,"AudioLines","Open chat") { openMuse() }
     } else if (target != null) {
         c.put(caption("Voice shortcut"),top=22)
-        val available = shortcuts(target)
+        val available = shortcuts(target).filterNot { it.id.startsWith("aura_space_") || it.id == "aura_identity_shortcut" }
         c.put(text(if (available.isEmpty())
             "No shortcuts available. Android may require setting this launcher as Home. You can still open the app."
             else "Only pick a shortcut that starts a Muse call. Otherwise leave this set to Open app.",14,muted),top=12)
@@ -178,9 +183,10 @@ fun HomePanel.spacesEditor() {
     val c = page("Favorite Spaces",::edit)
     val pins = briefing.pinned
     val count = pins.size + prefs.spaces.size
-    c.put(text("Pin up to five Spaces. Tap a name to show its snapshot, then tap the snapshot to open Muse. Links open directly.",15,muted))
+    c.put(text("Use Add shortcut in a Muse Space to open it in one tap. Without a matching shortcut, tap the name and then its snapshot.",15,muted))
+    val direct = spaceShortcuts()
     pins.forEach { pin ->
-        option(c,"LayoutGrid",pin.name,"Muse snapshot") { widgetName(pin.id,pin.name) }
+        option(c,"LayoutGrid",pin.name,if (pin.id in direct) "Opens in Muse" else "Muse snapshot") { widgetName(pin.id,pin.name) }
     }
     if (count < MAX_PINS) {
         if (briefing.canPinCurrent) option(c,"Star","Pin current Space","Keep the existing snapshot") {
@@ -206,6 +212,22 @@ private fun HomePanel.widgetName(id: Int, old: String = "") {
         if (value.isBlank()) name.error = "Enter a name"
         else briefing.namePin(id,value)
     },top=16)
+    if (old.isNotEmpty()) {
+        val choices = pinnedSpaces()
+        if (choices.isNotEmpty()) {
+            val current = spaceShortcuts()[id]
+            c.put(caption("Open on tap"),top=24)
+            fun bind(value: String) {
+                host.getSharedPreferences("muse_space_shortcuts",0).edit().putString(id.toString(),value).apply()
+                briefing.namePin(id,name.text.toString().trim().ifBlank { old })
+            }
+            option(c,"LayoutGrid","Widget preview",if (current == null) "Selected" else "") { bind("") }
+            choices.forEach { choice ->
+                option(c,"Star",choice.longLabel?.toString() ?: choice.shortLabel.toString(),
+                    if (current == choice.id) "Selected" else "Open in Muse") { bind(choice.id) }
+            }
+        }
+    }
     if (old.isNotEmpty()) c.put(button("Unpin Space") {
         confirmRemoval(old) { briefing.unpin(id) }
     },top=14)
