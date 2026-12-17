@@ -84,6 +84,22 @@ internal class Briefing(private val panel: HomePanel) {
         if (!hasWidget() && askId == 0) stop()
         panel.home()
     }
+    var dashboardTarget: String?
+        get() = activity.widgetPrefs().getString("dashboardTarget",null)
+        set(value) {
+            activity.widgetPrefs().edit().putString("dashboardTarget",value).apply()
+            panel.home()
+        }
+
+    fun pinIcon(pin: WidgetPin): String {
+        val chosen = activity.widgetPrefs().getString("icon." + pin.id,null)
+        if (chosen != null && panel.glyphs.any { it.key == chosen }) return chosen
+        val first = pin.name.trim().substringBefore(' ').trimEnd('s','S')
+        return panel.glyphs.firstOrNull { it.name.equals(first,true) }?.key ?: "Sparkles"
+    }
+    fun setIcon(id: Int, icon: String) {
+        activity.widgetPrefs().edit().putString("icon.$id",icon).apply()
+    }
     val pinned get() = activity.pins()
     val selected get() = activity.widgetId()
     val primary get() = activity.primaryId()
@@ -112,6 +128,7 @@ internal class Briefing(private val panel: HomePanel) {
         val remaining = pinned.filterNot { it.id == id }
         if (remaining.size == pinned.size) return
         activity.getSharedPreferences("muse_space_shortcuts",0).edit().remove(id.toString()).apply()
+        activity.widgetPrefs().edit().remove("icon.$id").apply()
         activity.savePins(remaining,if (selected == id) 0 else selected)
         if (id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
         if (!hasWidget() && askId == 0) stop()
@@ -135,12 +152,12 @@ internal class Briefing(private val panel: HomePanel) {
     }
 
     val height get() = (activity.resources.configuration.screenHeightDp -
-        if (panel.wasDefault) 633 else 671).coerceIn(132,220)
+        (if (panel.wasDefault) 633 else 671) - ((pinned.size + panel.prefs.spaces.size - 1).coerceAtLeast(0)/2)*61).coerceIn(132,220)
 
     fun preview(id: Int) = render(id,false)
     fun view(): View? {
         displayedId = activity.widgetId()
-        return render(displayedId,false)
+        return if (dashboardTarget == null) render(displayedId,false) else null
     }
     fun askView(): View? {
         displayedAsk = askId
@@ -255,7 +272,7 @@ class BriefingSetupActivity : Activity() {
             return
         }
         val old = primaryId()
-        widgetPrefs().edit().putInt(WIDGET,id).remove(SELECTED).apply()
+        widgetPrefs().edit().putInt(WIDGET,id).remove(SELECTED).remove("dashboardTarget").apply()
         if (old != id && old in widgets.appWidgetIds) widgets.deleteAppWidgetId(old)
         finish()
     }

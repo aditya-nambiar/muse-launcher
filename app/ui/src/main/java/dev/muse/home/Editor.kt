@@ -38,7 +38,7 @@ fun HomePanel.edit() {
     } else if (briefing.available(ASK)) option(c,"Mic","Use Muse Ask Bar","Keep app search beside Muse’s own widget") {
         briefing.choose(ASK)
     }
-    option(c,"CalendarDays","Briefing widget",if (briefing.hasPrimary) "Change or remove" else "Use a Muse Space or Feed",::briefingSetup)
+    option(c,"CalendarDays","Briefing widget",if (briefing.dashboardTarget != null) "Compact · Briefing & requests" else "Dashboard shortcut or widget",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)
 }
@@ -88,6 +88,24 @@ fun HomePanel.briefingSetup() {
     val c = page("Briefing widget",::home)
     val space = briefing.available(SPACE)
     val feed = briefing.available(FEED)
+    val shortcuts = pinnedSpaces()
+    if (shortcuts.isNotEmpty()) {
+        c.put(caption("Compact dashboard"),top=4)
+        c.put(text("Choose the Space to open from Briefing & requests.",14,muted),top=8)
+        for (shortcut in shortcuts) {
+            option(c,"Orbit",shortcut.longLabel?.toString() ?: shortcut.shortLabel.toString(),
+                if (briefing.dashboardTarget == shortcut.id) "Selected" else "") {
+                briefing.dashboardTarget = shortcut.id
+            }
+        }
+    } else if (space) {
+        c.put(text("For a compact dashboard, use Add shortcut inside your Muse Space, then return here.",14,muted))
+    }
+    if (briefing.dashboardTarget != null) option(c,"LayoutGrid",
+        if (briefing.hasPrimary) "Restore full widget" else "Remove compact dashboard") {
+        briefing.dashboardTarget = null
+    }
+    if (space || feed) c.put(caption("Full widget"),top=22)
     if (space) option(c,"LayoutGrid","Muse Space","Choose your dashboard in Muse. Tap its snapshot on Home to open it.") { briefing.choose(SPACE) }
     if (feed) option(c,"ListChecks","Muse Feed","Show scheduled posts from Muse.") { briefing.choose(FEED) }
     if (!space && !feed) {
@@ -203,9 +221,9 @@ fun HomePanel.spacesEditor() {
     c.put(button("Done",false,::home),top=12)
 }
 
-private fun HomePanel.widgetName(id: Int, old: String = "") {
+private fun HomePanel.widgetName(id: Int, old: String = "", draft: String = old) {
     val c = page("Space name",::spacesEditor)
-    val name = field("Name on Home",old)
+    val name = field("Name on Home",draft)
     c.put(name)
     c.put(button(if (id == 0) "Choose in Muse" else "Save name",true) {
         val value = name.text.toString().trim()
@@ -213,6 +231,14 @@ private fun HomePanel.widgetName(id: Int, old: String = "") {
         else briefing.namePin(id,value)
     },top=16)
     if (old.isNotEmpty()) {
+        val pin = WidgetPin(id,old)
+        option(c,briefing.pinIcon(pin),"Space icon") {
+            val typed = name.text.toString()
+            chooseIcon({ widgetName(id,old,typed) }) {
+                briefing.setIcon(id,it)
+                widgetName(id,old,typed)
+            }
+        }
         val choices = pinnedSpaces()
         if (choices.isNotEmpty()) {
             val current = spaceShortcuts()[id]

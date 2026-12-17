@@ -65,14 +65,33 @@ private fun HomePanel.collectionsHeader(): View {
         }
         true
     }
-    val all = row()
-    all.gravity = Gravity.CENTER_VERTICAL or Gravity.END
-    all.put(text("All apps",13,muted,500),WRAP)
-    all.addView(glyph("ChevronRight",15,muted))
-    all.setOnClickListener { drawer(false) }
-    header.put(all,97,48)
+    header.put(sectionLink("All apps") { drawer(false) },105,48)
     return header
 }
+
+private fun HomePanel.sectionLink(label: String, action: () -> Unit) = row().apply {
+    gravity = Gravity.CENTER_VERTICAL or Gravity.END
+    put(text(label,13,muted,500),WRAP)
+    gap(3)
+    addView(glyph("ChevronRight",15,muted))
+    setOnClickListener { action() }
+}
+
+private fun HomePanel.spaceTile(name: String, icon: String, active: Boolean, action: () -> Unit) =
+    row().apply {
+        pad(13,6)
+        minimumHeight = dp(52)
+        background = box(if (active) 0xff302b4b.toInt() else 0xff1c1e2b.toInt(),17)
+        addView(glyph(icon,19,accent))
+        gap(10)
+        flex(text(name,14,ink,500).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        isSelected = active
+        setOnClickListener { action() }
+        setOnLongClickListener { spacesEditor(); true }
+    }
 
 fun HomePanel.home() {
     if (!prefs.loaded) return
@@ -86,65 +105,46 @@ fun HomePanel.home() {
     wasDefault = isHomeApp()
     c.gap(if (wasDefault) 24 else 8)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
-    val badge = row()
-    badge.gravity = Gravity.CENTER
-    badge.addView(glyph("AudioLines",20,accent))
-    badge.gap(6)
-    badge.put(text(if (museApp() == null) "Set up Muse" else "Open Muse",16,accent,650),WRAP)
-    badge.setOnClickListener { openMuse() }
-    c.put(badge,h=48)
+    val compact = briefing.dashboardTarget
     val widget = briefing.view()
-    if (widget != null) c.put(widget,h=briefing.height)
-    else if (briefing.available(SPACE) || briefing.available(FEED) || briefing.hasWidget()) {
-        c.put(button("Choose briefing widget") { briefingSetup() },top=8)
+    if (compact == null) {
+        val badge = row()
+        badge.gravity = Gravity.CENTER
+        badge.addView(glyph("AudioLines",20,accent))
+        badge.gap(6)
+        badge.put(text(if (museApp() == null) "Set up Muse" else "Open Muse",16,accent,650),WRAP)
+        badge.setOnClickListener { openMuse() }
+        c.put(badge,h=48)
+        if (widget != null) c.put(widget,h=briefing.height)
+        else if (briefing.available(SPACE) || briefing.available(FEED) || briefing.hasWidget()) {
+            c.put(button("Choose briefing widget") { briefingSetup() },top=8)
+        }
     }
-    // Quiet mornings leave the daily controls anchored within thumb reach.
-    c.put(View(host),h=18,weight=1f)
-    val spaces = row()
-    val pinned = prefs.spaces
-    val snapshots = briefing.pinned
+
+    // Spend extra height above the dashboard. Keep the entire action area in thumb reach.
+    c.put(View(host),h=if (compact == null) 0 else 32,weight=1f)
+    if (compact != null) c.put(dashboardCard(compact))
+    val header = row()
+    header.flex(caption("Spaces").apply { setOnClickListener { spacesEditor() } },48)
+    header.put(sectionLink("All spaces",::openAllSpaces),105,48)
+    c.put(header,top=if (compact == null) 0 else 10)
     val direct = spaceShortcuts()
-    val count = snapshots.size + pinned.size
-    if (count == 0) {
-        spaces.flex(caption("Spaces"),48)
-        spaces.addView(iconButton("Plus","Pin a Space",::spacesEditor))
-        spaces.setOnClickListener { spacesEditor() }
-    } else {
-        val label = caption("Spaces")
-        label.setOnClickListener { spacesEditor() }
-        c.put(label,h=18)
+    val tiles = briefing.pinned.map { pin ->
+        val active = compact == null && pin.id !in direct && pin.id == briefing.selected
+        spaceTile(pin.name,briefing.pinIcon(pin),active) { launchSpacePin(pin,direct[pin.id]) }
+    } + prefs.spaces.map { space ->
+        spaceTile(space.name,space.icon,false) { openSpace(space) }
     }
-    snapshots.forEachIndexed { index,pin ->
-        if (index > 0) spaces.gap(5)
-        val active = pin.id !in direct && pin.id == briefing.selected
-        val tab = text(pin.name,if (count > 4) 11 else 13,if (active) bg else ink,550).apply {
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(3),0,dp(3),0)
-            background = box(if (active) accent else surface,15)
-            isSelected = active
-            setOnClickListener { launchSpacePin(pin,direct[pin.id]) }
-            setOnLongClickListener { spacesEditor(); true }
+    if (tiles.isEmpty()) c.put(button("＋  Pin a Space") { spacesEditor() })
+    tiles.chunked(2).forEachIndexed { i,pair ->
+        val spaces = row()
+        for ((index,item) in pair.withIndex()) {
+            if (index != 0) spaces.gap(9)
+            spaces.flex(item)
         }
-        spaces.flex(tab,56)
+        c.put(spaces,top=if (i == 0) 0 else 9)
     }
-    for ((index,space) in pinned.withIndex()) {
-        if (index > 0 || snapshots.isNotEmpty()) spaces.gap(if (count > 3) 5 else 9)
-        val cell = if (count > 3) tile(space.name,space.icon,19) { openSpace(space) }
-        else row().apply {
-            gravity = Gravity.CENTER
-            addView(glyph(space.icon,16,accent))
-            gap(5)
-            put(text(space.name,14).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },WRAP)
-            setOnClickListener { openSpace(space) }
-        }
-        cell.background = box(surface,15)
-        cell.setOnLongClickListener { spacesEditor(); true }
-        spaces.flex(cell,if (count > 3) 56 else 48)
-    }
-    c.put(spaces,top=8)
-    c.put(collectionsHeader(),top=12)
+    c.put(collectionsHeader(),top=6)
     val groupRow = row()
     val wide = prefs.groups.size > 4
     prefs.groups.forEachIndexed { index,group ->

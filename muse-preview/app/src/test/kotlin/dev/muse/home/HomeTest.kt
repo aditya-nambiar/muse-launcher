@@ -164,6 +164,31 @@ class HomeTest {
         assertEquals("First",briefing.pinned.single().name)
     }
 
+    @Test fun compactDashboardLeavesAllFiveSlotsAndRestoresWidget() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",Activity.MODE_PRIVATE)
+        store.edit().putInt("briefingWidget",12).putString("widgetPins",
+            """[{"id":1,"name":"Food log"},{"id":2,"name":"Writing"},{"id":3,"name":"Health"},{"id":4,"name":"Medicines"},{"id":5,"name":"Reading list"}]""").apply()
+        briefing.dashboardTarget = "aura_space_demo"
+        render("compact")
+        assertEquals("aura_space_demo",HomePanel(host).briefing.dashboardTarget)
+        assertTrue(label("All spaces").width > 0)
+        assertTrue(label("Briefing & requests").width > 0)
+        assertTrue(label("Reading list").width > 0)
+        assertEquals(5,briefing.pinned.size)
+        val pin = briefing.pinned.first()
+        assertEquals("Utensils",briefing.pinIcon(pin))
+        briefing.setIcon(pin.id,"Star")
+        assertEquals("Star",HomePanel(host).briefing.pinIcon(pin))
+        tap("All spaces")
+        assertEquals("Favorite Spaces",label("Favorite Spaces").text.toString())
+        home()
+        briefingSetup()
+        tap("Restore full widget")
+        assertNull(briefing.dashboardTarget)
+        assertEquals(12,briefing.primary)
+        assertEquals(5,briefing.pinned.size)
+    }
+
     @Test fun fiveSpacesFitAndPersist() = with(panel()) {
         spacesEditor()
         for (i in 1..5) {

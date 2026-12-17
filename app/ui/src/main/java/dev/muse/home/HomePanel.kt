@@ -24,6 +24,7 @@ val line = Color.rgb(53,55,73)
 class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : FrameLayout(host) {
     val prefs = Settings(host)
     internal val briefing = Briefing(this)
+    internal val orbitArt by lazy { dashboardArt() }
     internal var wasDefault = false
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)

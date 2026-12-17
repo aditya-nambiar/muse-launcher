@@ -6,9 +6,10 @@ Eclipse uses the installed Muse app directly. No extra server, account pairing o
 
 ## Review requests from Home
 
-1. Hold the clock and choose **Briefing widget → Muse Space**. Select the personal dashboard that contains your request queue.
-2. Tap the snapshot on Home to open that dashboard inside Muse. Review and answer requests there. For consequential actions, use the actual approval card in Muse. The widget does not expose the separate Approvals tab.
-3. To use Muse's own input widget, hold the clock and choose **Use Muse Ask Bar**. The search icon beside it keeps app search available. **Remove Muse Ask Bar** restores the previous controls.
+1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Briefing widget**, then pick that Space under **Compact dashboard**. Tap **Briefing & requests** to open it. This shortcut takes no favorite slot and displays no live counts.
+2. To use a snapshot instead, hold **Briefing & requests** and choose **Restore full widget**. For a new widget, choose **Briefing widget → Muse Space** and select your dashboard.
+3. Tap the snapshot on Home to open that dashboard inside Muse. Review and answer requests there. For consequential actions, use the actual approval card in Muse. The widget does not expose the separate Approvals tab.
+4. To use Muse's own input widget, hold the clock and choose **Use Muse Ask Bar**. The search icon beside it keeps app search available. **Remove Muse Ask Bar** restores the previous controls.
 
 ## Install on a Galaxy phone
 
@@ -25,6 +26,8 @@ Eclipse uses the installed Muse app directly. No extra server, account pairing o
 - Tap **Call Muse** to request the voice action. Hold the button to review shortcuts. If voice is unavailable, the button reads **Muse**. **More** in the drawer opens Kvaesitso search.
 
 ## Switch among Muse Spaces
+
+**All spaces** opens the installed Muse app's Library, where Spaces are listed under Files. If Muse keeps the previously opened Space in front, use Back to return to its Library. Without Muse, the button opens local favorites. To change a favorite’s icon, hold the tile, select it, then choose **Space icon**.
 
 Hold the clock and choose **Favorite Spaces**. Use **Pin current Space** to keep an existing Space snapshot, or **Add from Muse** to choose another. Type a short label for Home, approve the widget in Android and select the matching Space in Muse. Cancelling the picker leaves existing favorites unchanged.
 
