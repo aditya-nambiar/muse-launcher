@@ -57,17 +57,19 @@ internal fun HomePanel.dashboardCard(target: String) = row().apply {
     gap(6)
     val title = column()
     title.put(caption("Muse").apply { setTextColor(accent) })
-    title.put(text("Briefing & requests",19,ink,550),top=4)
+    title.put(text("Open dashboard",19,ink,550),top=4)
     flex(title)
     addView(glyph("ChevronRight",19,accent))
-    setOnClickListener {
-        val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
-        if (app == null || pinnedSpaces().none { it.id == target }) {
-            notice("Choose a dashboard shortcut in Home widget")
-            briefingSetup()
-        } else open(app,target)
-    }
+    setOnClickListener { openDashboard(target) }
     setOnLongClickListener { briefingSetup(); true }
+}
+
+internal fun HomePanel.openDashboard(target: String) {
+    val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
+    if (app == null || pinnedSpaces().none { it.id == target }) {
+        notice("Choose a dashboard shortcut in Home widget")
+        briefingSetup()
+    } else open(app,target)
 }
 
 internal fun HomePanel.openAllSpaces() {

@@ -136,7 +136,7 @@ fun HomePanel.briefingSetup() {
     }
     if (shortcuts.isNotEmpty()) {
         c.put(caption("Compact dashboard"),top=20)
-        c.put(text("Choose which Space opens from Briefing & requests.",14,muted),top=8)
+        c.put(text("Show today’s briefing on Home when Muse sends it. Choose the Space for the Dashboard shortcut.",14,muted),top=8)
         for (shortcut in shortcuts) {
             option(c,"Orbit",shortcut.longLabel?.toString() ?: shortcut.shortLabel.toString(),
                 if (compact == shortcut.id) "Selected" else "") {

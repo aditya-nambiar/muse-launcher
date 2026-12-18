@@ -43,6 +43,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         if (hasWindowFocus()) postDelayed(refreshChats,150)
     }
     internal var displayedSnapshot: MuseSnapshot? = null
+    internal var displayedDate: java.time.LocalDate? = null
     internal var updateScreen: (() -> Unit)? = null
     internal fun visibleUpdate(): MuseSnapshot? {
         if (host.hasUpdates()) return host.snapshot()
@@ -50,12 +51,13 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         return null
     }
     internal fun homeSnapshot() = visibleUpdate()?.takeIf {
-        !host.updates().getBoolean("hidden",false) && it.needsAttention(host.updates().getInt("later",0))
+        !host.updates().getBoolean("hidden",false) &&
+            it.showOnHome(host.updates().getInt("later",0),briefing.dashboardTarget != null,System.currentTimeMillis())
     }
     private val refreshUpdates = Runnable {
         if (!isAttachedToWindow || !prefs.loaded) return@Runnable
         if (returnTo == null) {
-            if (displayedSnapshot != homeSnapshot()) home()
+            if (displayedSnapshot != homeSnapshot() || (displayedSnapshot != null && displayedDate != java.time.LocalDate.now())) home()
         } else updateScreen?.invoke()
     }
     private val updateListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
@@ -66,8 +68,14 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
     internal fun trackExpiry(value: MuseSnapshot?) {
         removeCallbacks(refreshUpdates)
-        if (value != null) postDelayed(refreshUpdates,
-            (value.version + SNAPSHOT_LIFE - System.currentTimeMillis()).coerceAtLeast(1))
+        if (value == null) return
+        val now = System.currentTimeMillis()
+        val expiry = value.version + SNAPSHOT_LIFE
+        val zone = java.time.ZoneId.systemDefault()
+        val midnight = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            .plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        // Re-evaluate the date once, without an alarm or waking the phone.
+        postDelayed(refreshUpdates,(minOf(expiry,midnight) - now).coerceAtLeast(1))
     }
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)

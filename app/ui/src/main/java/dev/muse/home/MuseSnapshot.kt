@@ -1,5 +1,7 @@
 package dev.muse.home
 
+import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -46,11 +48,27 @@ internal data class MuseSnapshot(val version: Long, val lines: List<UpdateLine>)
 internal fun MuseSnapshot?.accepts(next: MuseSnapshot) = this == null ||
     next.version > version || (next.version == version && incomplete && !next.incomplete)
 
-// The full snapshot remains in Muse updates. Home only interrupts for explicit asks
-// or alerts. Keep original indices so Later always hides the correct choice.
+// Keep original indices so Later always hides the correct choice.
 internal fun MuseSnapshot.homeDecisions(hidden: Int) = decisions.withIndex().filter {
     hidden and (1 shl it.index) == 0 &&
         it.value.body.endsWith("?") && it.value.body.length > 1
 }
 internal val MuseSnapshot.urgent get() = lines.firstOrNull { it.kind == Kind.ALERT }
 internal fun MuseSnapshot.needsAttention(hidden: Int) = urgent != null || homeDecisions(hidden).isNotEmpty()
+
+// A morning summary is valid for its calendar day. Active decisions retain
+// their separate 24-hour limit. Never recycle yesterday's TODAY as today's.
+internal fun MuseSnapshot.sameDay(now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
+    Instant.ofEpochMilli(version).atZone(zone).toLocalDate() ==
+        Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+
+internal fun MuseSnapshot.summaryLines(now: Long, zone: ZoneId = ZoneId.systemDefault()): List<UpdateLine> {
+    if (!sameDay(now,zone)) return emptyList()
+    return listOf(Kind.BRIEFING,Kind.TODAY,Kind.COMPLETED).mapNotNull { section ->
+        lines.firstOrNull { it.kind == section && it.body.trimEnd('.').lowercase() !in
+            setOf("quiet","no verified update","nothing actionable","no updates") }
+    }
+}
+
+internal fun MuseSnapshot.showOnHome(hidden: Int, compact: Boolean, now: Long): Boolean =
+    needsAttention(hidden) || (compact && summaryLines(now).isNotEmpty())

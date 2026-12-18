@@ -43,6 +43,16 @@ internal fun Context.ingest(messages: Sequence<String>, now: Long): MuseSnapshot
     return best
 }
 
+// Manual recovery is explicit and cannot replace a newer snapshot or
+// dismiss a request with a broken message. Remember its provenance.
+internal fun Context.importBriefing(input: String, now: Long): Boolean {
+    val raw = input.trim()
+    val item = MuseSnapshot.parse(raw,now) ?: return false
+    if (item.incomplete || !snapshot(now).accepts(item)) return false
+    updates().edit().clear().putString(UPDATE_KEY,raw).putBoolean("manual",true).apply()
+    return true
+}
+
 @Suppress("DEPRECATION")
 internal fun notificationLines(n: Notification): Sequence<String> = sequence {
     if (n.channelId != "aura_conversations" && n.channelId != "aura_task_updates") return@sequence
@@ -159,6 +169,15 @@ class MuseUpdates : NotificationListenerService() {
     private data class Target(val key: String,val version: Long,val open: PendingIntent)
     companion object {
         private var connected: MuseUpdates? = null
+        // User-initiated recovery only. Re-read live Muse entries without
+        // replaying other apps or asking the network to poll for updates.
+        internal fun recheck(): Boolean {
+            val service = connected ?: return false
+            return runCatching {
+                service.activeNotifications.orEmpty().forEach(service::read)
+                true
+            }.getOrDefault(false)
+        }
         // Resolve the exact live notification on explicit tap, never an app's
         // default activity, an action button, or a saved intent from an older item.
         internal fun currentTargets(items: List<ChatItem>, pending: Boolean = false): Map<String,PendingIntent> {

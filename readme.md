@@ -4,7 +4,7 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v12 · Home widget
+## Eclipse v13 · Home widget
 
 Hold the Home clock or open **Edit Eclipse Home** at the top of launcher settings. **Home widget** shows the current selection. When Feed is active, tap **Remove Muse Feed** directly in the editor. This removes the widget from Eclipse and leaves the Feed in Muse untouched.
 
@@ -51,13 +51,17 @@ While Essentials is active, the personal Muse app’s **Needs your action** chan
 
 Long-press the clock and choose **Muse updates → Notification access → Eclipse · Muse updates**. Android grants access across apps. This service immediately filters by personal profile and Muse package, independent of the optional general Kvaesitso listener. No accessibility permission is needed. Disable the same switch to disconnect. Returning Home with access off clears this cache.
 
-Only tagged alerts and decision questions ending in a question mark replace the dashboard. For routine summaries use **Muse updates → View latest update**. Tap the header to see the whole snapshot, open the configured dashboard, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through decisions. **Later** hides one on this device until the next snapshot. **Review in Muse** uses the active Muse notification's activity when available and otherwise opens the installed Muse app. Muse controls the destination and all authorizations. A tap never sends a reply, approves a request, or executes text from a notification.
+Choose **Home widget → Compact dashboard** and select a Space to put fresh briefings on Home. A separate **Dashboard** link next to **All spaces** opens that Space. Received summaries show up to two lines with their generation time. Routine text disappears at local midnight. A quiet check-in clears the old card. Only alerts and decision questions ending in a question mark trigger the Needs you view. These can also appear without a compact dashboard.
+
+In **Muse updates**, check the latest timestamp, restore a hidden briefing or use **Check active notifications** to re-read still-posted Muse notifications on demand. If Muse posted in chat without an Android notification, copy the entire E7 line through END and choose **Recover from chat**. Paste and confirm to import it. Eclipse labels manual entries, rejects stale or incomplete copies and replaces them on the next newer delivery. It never reads the clipboard automatically. Tap the header to see the whole snapshot, open the configured dashboard, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through decisions. **Later** hides one on this device until the next snapshot. **Review in Muse** uses the active Muse notification's activity when available and otherwise opens the installed Muse app. Muse controls the destination and all authorizations. A tap never sends a reply, approves a request, or executes text from a notification.
 
 ### Publishing from Muse
 
 Configure a separate task in your own main Muse chat. Example instructions for the task follow.
 
-> Each day at 7 AM America/Los_Angeles, publish a single plain-text summary here. Use at most 90 ASCII characters total. Begin with E7 and the actual UTC generation minute in yyyyMMddHHmm, separated by a space. Add one or more labeled fields separated by spaces. Finish with a space and END. Include only current verified facts safe to display on a notification. Select only consequential deadlines, significant changes or unresolved decisions before the next run. Use ALERT for time-sensitive changes and DECISION for a specific question ending in a question mark. Omit routine, test and already handled items. Stay silent when there is nothing actionable, or use BRIEFING: Quiet if a message is required. Shorten content to fit, preserving the end marker. No external actions.
+> Run on the hour from 6 AM through 11 PM daily in America/Los_Angeles. Leave midnight to 6 AM quiet. Publish one current, complete, plain ASCII line in the main Muse chat. Limit it to 90 characters total. Begin with E7, a space and the actual UTC generation minute in yyyyMMddHHmm. Add space-separated fields and finish with a space and END. Use verified work completed, calendar events or useful changes, even if no urgent action is required. BRIEFING is the headline and TODAY is the next event or time. Prioritize ALERT for urgent changes and DECISION for a still-open question ending in a question mark. Use a colon and space after each field label. Drop stale or handled items. If nothing is useful, use BRIEFING: Quiet. Do not invent facts or include sensitive or test data. No other actions.
+
+The schedule runs in Muse. An hourly scheduler can run overnight with an explicit instruction to exit before reading data or publishing outside the window. Eclipse has no periodic briefing fetch. Each publication can create a Muse chat entry and a notification. The filter keeps normal Muse chat alerts quiet while Essentials is active. Only the latest snapshot is retained.
 
 Example of the format with a fictional timestamp and data
 
@@ -71,8 +75,8 @@ The feature depends on Muse posting a notification in its conversation or task u
 
 ## Review requests from Home
 
-1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Home widget**, then pick that Space under **Compact dashboard**. Tap **Briefing & requests** to open it. This shortcut takes no favorite slot and displays no live counts.
-2. To use a snapshot instead, hold **Briefing & requests** and choose **Restore full widget**. For a new widget, choose **Home widget → Muse Space** and select your dashboard.
+1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Home widget**, then pick that Space under **Compact dashboard**. Tap **Dashboard** to open it. This shortcut takes no favorite slot.
+2. To use a snapshot instead, hold **Dashboard** and choose **Restore full widget**. For a new widget, choose **Home widget → Muse Space** and select your dashboard.
 3. Tap the snapshot on Home to open that dashboard inside Muse. Review and answer requests there. For consequential actions, use the actual approval card in Muse. The widget does not expose the separate Approvals tab.
 4. To use Muse's own input widget, hold the clock and choose **Use Muse Ask Bar**. The search icon beside it keeps app search available. **Remove Muse Ask Bar** restores the previous controls.
 

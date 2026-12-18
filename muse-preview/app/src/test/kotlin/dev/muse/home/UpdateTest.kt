@@ -103,4 +103,42 @@ class UpdateTest {
         assertFalse(mixed.needsAttention(2))
         assertTrue(read("E7 202612180011 ALERT: Leave by 8 END")!!.needsAttention(0))
     }
+
+    @Test fun routineBriefingIsRealTextOnlyOnCompactHome() {
+        val item = read("E7 202612180012 BRIEFING: Inbox sorted TODAY: Lunch at noon END")!!
+        assertTrue(item.showOnHome(0,true,now))
+        assertFalse(item.showOnHome(0,false,now))
+        val card = HomePanel(activity).updateCard(item,true,now)
+        assertNotNull(card.find("Inbox sorted"))
+        assertNotNull(card.find("Today  ·  Lunch at noon"))
+        assertNull(card.find("Review in Muse"))
+        assertNull(card.find("Later"))
+        assertFalse(read("E7 202612180012 BRIEFING: Quiet END")!!.showOnHome(0,true,now))
+        assertFalse(read(first.dropLast(4))!!.showOnHome(0,true,now))
+    }
+
+    @Test fun calendarDayAndActionExpiryAreIndependent() {
+        val zone = java.time.ZoneId.of("America/Los_Angeles")
+        val item = read(first)!!
+        assertTrue(item.summaryLines(now,zone).isNotEmpty())
+        assertTrue(item.summaryLines(Instant.parse("2026-12-18T08:00:00Z").toEpochMilli(),zone).isEmpty())
+        assertTrue(item.showOnHome(0,false,now))
+        assertTrue(item.showOnHome(3,true,now))
+        assertFalse(item.showOnHome(3,false,now))
+    }
+
+    @Test fun recoveryRejectsStaleOrBrokenInputAndClearsOnLiveUpdate() {
+        with(activity) {
+            ingest(sequenceOf(first.dropLast(4)),now)
+            assertFalse(importBriefing("anything else",now))
+            assertFalse(importBriefing(next.dropLast(3),now))
+            assertTrue(importBriefing(first,now))
+            assertTrue(updates().getBoolean("manual",false))
+            assertFalse(importBriefing(first,now))
+            assertEquals(read(next),ingest(sequenceOf(next),now))
+            assertFalse(updates().getBoolean("manual",false))
+            assertFalse(importBriefing(first,now))
+            assertFalse(importBriefing(next,now+SNAPSHOT_LIFE))
+        }
+    }
 }

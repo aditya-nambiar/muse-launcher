@@ -121,6 +121,7 @@ fun HomePanel.home() {
     wasDefault = isHomeApp()
     val update = homeSnapshot()
     displayedSnapshot = update
+    displayedDate = java.time.LocalDate.now()
     trackExpiry(update)
     c.gap(if (wasDefault && update == null) 24 else 8)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
@@ -138,14 +139,16 @@ fun HomePanel.home() {
     }
 
     // Spend extra height above the dashboard. Keep the entire action area in thumb reach.
-    c.put(View(host),h=if (compact == null || update != null) 0 else 32,weight=1f)
-    if (update != null) c.put(updateCard(update))
-    else if (compact != null) c.put(dashboardCard(compact))
+    c.put(View(host),h=0,weight=1f)
+    if (update != null) c.put(updateCard(update,compact != null))
     val picks = highlights()
     if (picks.isNotEmpty()) c.put(digestCard(picks),top=8)
     val header = row()
     header.flex(caption("Spaces").apply { setOnClickListener { spacesEditor() } },48)
-    header.put(sectionLink("All spaces",::openAllSpaces),105,48)
+    if (compact != null) header.put(sectionLink("Dashboard") { openDashboard(compact) }.apply {
+        setOnLongClickListener { briefingSetup(); true }
+    },98,48)
+    header.put(sectionLink("All spaces",::openAllSpaces),94,48)
     c.put(header,top=if (compact == null || update != null) 0 else 10)
     val direct = spaceShortcuts()
     val tiles = briefing.pinned.map { pin ->

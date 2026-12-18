@@ -31,19 +31,29 @@ private class SwipeCard(ctx: Context, val move: (Int) -> Unit) : LinearLayout(ct
     }
 }
 
-private fun HomePanel.stamp(value: MuseSnapshot) =
-    android.text.format.DateFormat.getTimeFormat(host).format(Date(value.version))
+private fun HomePanel.stamp(value: MuseSnapshot): String {
+    val time = android.text.format.DateFormat.getTimeFormat(host).format(Date(value.version))
+    return if (value.sameDay(System.currentTimeMillis())) time else "Yesterday · $time"
+}
 
 private fun HomePanel.reviewUpdate(value: MuseSnapshot) {
-    if (host.hasUpdates() && host.snapshot() == value && MuseUpdates.review(host,value.version)) return
+    if (host.hasUpdates() && !host.updates().getBoolean("manual",false) &&
+        host.snapshot() == value && MuseUpdates.review(host,value.version)) return
     val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
     if (app != null) open(app) else notice("Muse is unavailable")
 }
 
-internal fun HomePanel.updateCard(value: MuseSnapshot): View {
+internal fun HomePanel.updateCard(value: MuseSnapshot, showBriefing: Boolean = false, now: Long = System.currentTimeMillis()): View {
     val hidden = host.updates().getInt("later",0)
     val pending = value.homeDecisions(hidden)
     val alert = value.urgent
+    val needsYou = alert != null || pending.isNotEmpty()
+    val heading = when {
+        host.updates().getBoolean("manual",false) -> "Pasted briefing"
+        needsYou -> "Muse  ·  Needs you"
+        else -> "Muse  ·  Briefing"
+    }
+    val lines = if (showBriefing) value.summaryLines(now) else emptyList()
     val container = column()
     var index = 0
     fun render() {
@@ -60,7 +70,7 @@ internal fun HomePanel.updateCard(value: MuseSnapshot): View {
         val top = row()
         top.addView(glyph("AudioLines",18,accent))
         top.gap(7)
-        top.flex(caption("Muse  ·  Needs you").apply { setTextColor(accent) })
+        top.flex(caption(heading).apply { setTextColor(accent) })
         top.put(text(stamp(value),12,muted),WRAP)
         top.gap(9)
         top.addView(glyph("ChevronRight",16,muted))
@@ -73,6 +83,13 @@ internal fun HomePanel.updateCard(value: MuseSnapshot): View {
                 ellipsize = TextUtils.TruncateAt.END
                 setOnClickListener { updateDetails() }
             },top=2)
+        }
+        // Keep decisions within thumb reach. The full snapshot is one tap away.
+        val count = if (needsYou) (if (alert != null && pending.isNotEmpty()) 0 else 1) else 2
+        lines.take(count).forEachIndexed { i,line ->
+            val headline = i == 0 && !needsYou
+            val title = if (line.kind == Kind.TODAY) "Today  ·  " else ""
+            summary(title + line.body,if (headline) 17 else 14,if (headline) ink else muted,if (headline) 2 else 1)
         }
         if (alert != null) summary(alert.body,if (pending.isEmpty()) 18 else 14,ink,2)
         if (pending.isNotEmpty()) {
@@ -118,7 +135,8 @@ internal fun HomePanel.updateDetails() {
     val c = page("Muse update",::home)
     updateScreen = ::updateDetails
     trackExpiry(value)
-    c.put(caption("Updated  ·  " + stamp(value)))
+    val source = if (host.updates().getBoolean("manual",false)) "Pasted" else "Updated"
+    c.put(caption("$source  ·  " + stamp(value)))
     if (value.incomplete) c.put(text("This update was cut short or unreadable. Open Muse for the full text."),top=16)
     value.lines.forEach {
         c.put(caption(it.kind.name),top=20)
@@ -142,15 +160,50 @@ internal fun HomePanel.updateSettings() {
     val c = page("Muse updates",::edit)
     val enabled = host.hasUpdates()
     val current = visibleUpdate()
+    val now = System.currentTimeMillis()
+    val compact = briefing.dashboardTarget != null
+    val hidden = host.updates().getBoolean("hidden",false)
+    val later = host.updates().getInt("later",0)
+    trackExpiry(current)
     c.put(caption(when {
         !enabled -> "Off"
         current == null -> "Waiting for Witcher"
         current.incomplete -> "Incomplete update"
         else -> "Latest  ·  " + stamp(current)
     }))
-    c.put(text("Android grants notification access across apps. Choose Eclipse · Muse updates. This listener filters for Muse in your personal profile and stores only the latest tagged update on this phone.",15,muted),top=14)
-    c.put(text("Only alerts and direct requests appear on Home. Open the latest update here for routine details. Swipe between decisions. Later hides one until the next update.",15,muted),top=14)
-    c.put(button("Notification access",true) {
+    c.put(text(when {
+        !enabled -> "Enable notification access for Eclipse · Muse updates to receive briefings."
+        current == null || !current.sameDay(now) -> "No briefing received today. Check for a missed Muse notification or open Muse."
+        current.incomplete -> "The last message was incomplete. Open Muse to check the original."
+        hidden -> "You hid this update. A new briefing will clear that choice."
+        current.needsAttention(later) -> "An alert or request is on Home. Review any approvals in Muse."
+        current.summaryLines(now).isEmpty() -> "Muse checked in. Nothing new to show on Home."
+        !compact -> "Choose a compact dashboard under Home widget to show briefings on Home."
+        else -> "Today’s briefing is on Home. Tap it for details."
+    },15,muted),top=14)
+    if (current != null) {
+        if (current.showOnHome(later,compact,now) && hidden) c.put(button("Restore on Home") {
+            host.updates().edit().remove("hidden").apply()
+            home()
+        },top=10)
+        c.put(button("View latest update",false,::updateDetails),top=10)
+    }
+    if (enabled) {
+        c.put(button("Check active notifications") {
+            val before = host.snapshot()
+            val checked = MuseUpdates.recheck()
+            notice(when {
+                !checked -> "Waiting for notification access"
+                host.snapshot() == before -> "No newer briefing found"
+                else -> "Briefing updated"
+            })
+            updateSettings()
+        },top=10)
+        c.put(button("Recover from chat",false,::recoverBriefing),top=10)
+    }
+    c.put(button("Home widget",false,::briefingSetup),top=10)
+    c.put(text("Eclipse keeps the last tagged Muse update for up to 24 hours. Android grants notification access across apps. Briefings only use Muse notifications in your personal profile.",14,muted),top=16)
+    c.put(button("Notification access",!enabled) {
         val detail = Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(AndroidSettings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
                 ComponentName(host,MuseUpdates::class.java).flattenToString())
@@ -158,14 +211,28 @@ internal fun HomePanel.updateSettings() {
             host.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }.onFailure { notice("Open Notification access in Android Settings") }
     },top=20)
-    if (current != null) {
-        if (current.needsAttention(host.updates().getInt("later",0)) && host.updates().getBoolean("hidden",false)) c.put(button("Restore on Home") {
-            host.updates().edit().remove("hidden").apply()
-            home()
-        },top=10)
-        c.put(button("View latest update",false,::updateDetails),top=10)
-    }
-    c.put(button("Home widget",false,::briefingSetup),top=10)
     c.put(button("Done",false,::home),top=10)
     updateScreen = ::updateSettings
+}
+
+private fun HomePanel.recoverBriefing() {
+    val c = page("Recover briefing",::updateSettings)
+    c.put(text("In your Muse chat, copy the latest line from E7 through END. Paste it below. Only a newer, complete update from the last 24 hours can replace the current one.",15,muted))
+    c.put(button("Open Muse") { openMuse() },top=16)
+    val input = field("Paste the E7 line").apply {
+        isSingleLine = false
+        minLines = 3
+        maxLines = 5
+        isSaveEnabled = false
+        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+    }
+    c.put(input,top=16)
+    c.put(button("Use this briefing",true) {
+        if (!host.hasUpdates()) return@button updateSettings()
+        if (!host.importBriefing(input.text.toString(),System.currentTimeMillis())) {
+            notice("Use a newer, complete E7 line from the last 24 hours")
+            return@button
+        }
+        home()
+    },top=12)
 }
