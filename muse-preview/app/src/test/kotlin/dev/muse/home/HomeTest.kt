@@ -59,6 +59,20 @@ class HomeTest {
         bitmap.recycle()
     }
 
+    @Test fun weatherShortcutHasItsOwnTouchTargetAndOnlyOpensOnTap() = with(panel()) {
+        render("weather")
+        val weather = tree().single { it.contentDescription == "Open weather forecast" }
+        assertEquals(dp(48),weather.width)
+        assertEquals(dp(48),weather.height)
+        val activity = org.robolectric.Shadows.shadowOf(host)
+        assertNull(activity.nextStartedActivity)
+        assertTrue(weather.performClick())
+        val forecast = activity.nextStartedActivity
+        assertEquals("com.sec.android.daemonapp",forecast.`package`)
+        assertEquals("com.samsung.android.weather.intent.action.DETAIL",forecast.action)
+        assertNull(activity.nextStartedActivity)
+    }
+
     @Test fun mutedIconsAreDefaultAndOriginalsAreOptional() = with(panel()) {
         assertTrue(prefs.themedIcons)
         edit()

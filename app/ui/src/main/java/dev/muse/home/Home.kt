@@ -103,9 +103,13 @@ fun HomePanel.home() {
     time.put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
     time.setOnLongClickListener { edit(); true }
     val count = pendingMessages().size
-    // Overlay the indicator so the clock stays centred as the queue changes.
+    // Keep the clock centred whether or not the pending shortcut is visible.
     val heading = FrameLayout(host)
     heading.addView(time,FrameLayout.LayoutParams(FILL,WRAP))
+    fun clockSide(gravity: Int) = FrameLayout.LayoutParams(dp(48),dp(48),gravity or Gravity.TOP).apply {
+        topMargin = dp(13)
+    }
+    heading.addView(weatherShortcut(),clockSide(Gravity.START))
     if (count > 0) {
         val noun = if (count == 1) "notification" else "notifications"
         val pending = iconButton("Clock","Pending $count $noun") {
@@ -113,9 +117,7 @@ fun HomePanel.home() {
         }
         val inset = dp(15)
         pending.setPadding(inset,inset,inset,inset)
-        heading.addView(pending,FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END or Gravity.TOP).apply {
-            topMargin = dp(13)
-        })
+        heading.addView(pending,clockSide(Gravity.END))
     }
     c.put(heading,top=6)
     wasDefault = isHomeApp()
