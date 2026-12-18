@@ -57,7 +57,7 @@ internal fun notificationLines(n: Notification): Sequence<String> = sequence {
 }
 
 // Keep this opt-in service independent from Kvaesitso's general notification repository.
-// Scheduled Muse messages remain local. On-device filtering has a separate opt-in.
+// Scheduled Muse messages remain local. Remote classification requires explicit provisioning and opt-in.
 class MuseUpdates : NotificationListenerService() {
     private val chats by lazy { MessageTriage(applicationContext) { key ->
         val rank = Ranking()
@@ -101,6 +101,7 @@ class MuseUpdates : NotificationListenerService() {
         super.onListenerConnected()
         val current = runCatching { activeNotifications }.getOrNull() ?: return
         connected = this
+        JevVault.prepare(applicationContext)
         MessageTriage.current = chats
         if (triageEnabled() && essentialsActive()) current.forEach { chats.receive(it,true) }
         requests.clear()
@@ -160,11 +161,14 @@ class MuseUpdates : NotificationListenerService() {
         private var connected: MuseUpdates? = null
         // Resolve the exact live notification on explicit tap, never an app's
         // default activity, an action button, or a saved intent from an older item.
-        internal fun currentTargets(items: List<ChatItem>): Map<String,PendingIntent> {
+        internal fun currentTargets(items: List<ChatItem>, pending: Boolean = false): Map<String,PendingIntent> {
             val service = connected ?: return emptyMap()
             if (Build.VERSION.SDK_INT < 35 || !service.triageEnabled() || !service.essentialsActive())
                 return emptyMap()
-            val byKey = items.filter { !it.message.protected && service.chats.queue[it.message.key] == it }
+            val byKey = items.filter {
+                !it.message.redacted && (if (pending) service.chats.awaiting(it.message)
+                    else service.chats.queue[it.message.key] == it)
+            }
                 .associateBy { it.message.key }
             if (byKey.isEmpty()) return emptyMap()
             return runCatching {

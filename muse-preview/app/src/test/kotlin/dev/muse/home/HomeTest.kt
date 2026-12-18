@@ -59,6 +59,18 @@ class HomeTest {
         bitmap.recycle()
     }
 
+    @Test fun mutedIconsAreDefaultAndOriginalsAreOptional() = with(panel()) {
+        assertTrue(prefs.themedIcons)
+        edit()
+        tap("App icons")
+        assertFalse(prefs.themedIcons)
+        val reload = Settings(host)
+        reload.load(emptyList())
+        assertFalse(reload.themedIcons)
+        tap("App icons")
+        assertTrue(prefs.themedIcons)
+    }
+
     @Test fun noSampleContentOrPhantomActions() = with(panel()) {
         render("unconfigured")
         assertFalse(tree().filterIsInstance<TextView>().any {

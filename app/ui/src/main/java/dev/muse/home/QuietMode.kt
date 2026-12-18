@@ -151,7 +151,7 @@ internal fun HomePanel.essentials() {
     c.put(caption(if (active) "Essentials  ·  On" else "Essentials  ·  Off"))
     c.put(text("Calls, alarms and Muse requests",20,ink,600),top=16)
     c.put(text("Calls, alarms, emergency alerts and allowed apps can interrupt. Turn off Essentials to see other active notifications.",15,muted),top=10)
-    c.put(text("Review Muse approvals in Muse. The on-device filter sorts other notifications into priority alerts, Catch up or hidden items.",15,muted),top=14)
+    c.put(text("Review Muse approvals in Muse. The attention filter sorts other notifications into priority alerts, Catch up or hidden items.",15,muted),top=14)
     fun change(on: Boolean) {
         runCatching { host.setEssentials(on,host.componentName) }.onFailure {
             notice(if (on && !host.reviewAllowed()) "Check the Muse review exception in Do Not Disturb"
@@ -175,7 +175,7 @@ internal fun HomePanel.essentials() {
         !active -> c.put(button("Turn on Essentials",true) { change(true) },top=20)
         !host.reviewAllowed() -> c.put(text("Muse review alerts are blocked. Check Do Not Disturb exceptions."),top=12)
     }
-    c.put(button(if (host.triageEnabled()) "On-device filter · On" else "On-device filter · Off",false,::messageSettings),top=12)
+    c.put(button(if (host.triageEnabled()) "Attention filter · On" else "Attention filter · Off",false,::messageSettings),top=12)
     c.put(caption("Always visible"),top=22)
     c.put(text("Allowed apps keep their original alerts and skip the filter. Muted chats stay muted.",15,muted),top=8)
     c.put(button("Manage bypass apps",false,::bypassApps),top=12)

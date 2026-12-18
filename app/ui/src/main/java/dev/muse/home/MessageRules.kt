@@ -14,6 +14,13 @@ internal data class MessagePreview(
     val snippets: List<String> = emptyList()
 )
 
+private fun String.placeholder() = trim().trimEnd('.').let {
+    it.equals("Private notification",true) || it.equals("Sensitive notification content hidden",true)
+}
+
+internal val MessagePreview.redacted: Boolean get() = protected || body.placeholder() || name.placeholder() ||
+    body.isBlank() && name.isBlank()
+
 private val code = Regex("""(?i)\b(otp|passcode|verification|one.time|pin|password|security code|login code|auth code|2fa|code)\b|(?:\p{Nd}[ .-]?){4}""")
 private val urgent = Regex("""(?i)\b(emergency|urgent(ly)?|asap|ambulance|stranded|accident|call (me|us) (now|back)|need (you|help) now|i need help|help me|pick (me|us|her|him|them) up|pick up (our|my|the) (daughter|son|kid|baby|kids)|at the door|locked out|right away|running late)\b""")
 private val critical = Regex("""(?i)\b(water leak detected|smoke detected|carbon monoxide detected|fraud alert|unrecognized (login|sign.in)|suspicious (login|activity|sign.in)|gate changed|boarding now|flight (was )?cancelled|flight canceled|driver has arrived)\b""")
@@ -22,6 +29,13 @@ private val passive = Regex("""(?i)\b(sale|discount|coupon|promo|deals?|savings|
 private val negative = Regex("""(?i)\b(not (an? )?emergency|not urgent|nothing urgent|no rush|no emergency|test alert|test emergency)\b""")
 private val unsafeText = Regex("""[\p{Cc}\p{Cf}]""")
 private fun CharSequence?.clean(limit: Int) = this?.take(limit)?.toString().orEmpty().replace(unsafeText," ").trim()
+
+internal fun MessagePreview.mustInterrupt(priority: Set<String>): Boolean {
+    if (protected) return false
+    if (direct && priority.any { it.equals(name,true) }) return true
+    val text = if (direct || group) body else "$name $body"
+    return !negative.containsMatchIn(text) && critical.containsMatchIn(text)
+}
 
 internal fun MessagePreview.route(model: AttentionModel, priority: Set<String>): Attention {
     if (direct && priority.any { it.equals(name,true) }) return Attention.PASS
@@ -76,7 +90,7 @@ internal fun StatusBarNotification.preview(app: String): MessagePreview {
         ?: extras.getCharSequence(Notification.EXTRA_TEXT)).clean(380)
     if (code.containsMatchIn(title) || code.containsMatchIn(body)) return privateItem()
     val snippets = messages.map { it.getCharSequence("text").clean(170) }
-        .filter { it.isNotBlank() && !code.containsMatchIn(it) }
+        .filter { it.isNotBlank() && !it.placeholder() && !code.containsMatchIn(it) }
     val stamp = latest?.getLong("time")?.takeIf { it in 1..postTime } ?: postTime
     return MessagePreview(key,packageName,app,title,body,stamp,group,direct,snippets=snippets)
 }
@@ -92,7 +106,7 @@ internal object Digest {
     private val actionable = Regex("""(?i)\b(please|reply|review|confirm|send|need|changed|delayed|due|leave|arrive|meet|appointment|pickup|tomorrow|today|tonight|deadline|rescheduled)\b|\?|\d{1,2}:\d{2}""")
     private fun score(line: String) = 3 * actionable.findAll(line).take(3).count() +
         (if (line.length in 10..130) 2 else 0) - (if (low.matches(line)) 10 else 0)
-    fun summarize(items: List<ChatItem>): List<Highlight> = items.groupBy {
+    fun summarize(items: List<ChatItem>): List<Highlight> = items.filterNot { it.message.redacted }.groupBy {
         val m = it.message
         m.pkg to if (m.group || m.direct) m.key else ""
     }.values.map { group ->
@@ -101,7 +115,7 @@ internal object Digest {
             val lines = if (m.snippets.isEmpty() || item.attention == Attention.PASS) listOf(m.body)
                 else m.snippets.asReversed()
             lines.flatMap { line -> line.split(split,limit=5) }.map { item to it.trim() }
-        }.filter { it.second.isNotBlank() }.distinctBy { it.second.lowercase() }
+        }.filter { it.second.isNotBlank() && !it.second.placeholder() }.distinctBy { it.second.lowercase() }
         val (item,line) = candidates.maxByOrNull { (i,s) ->
             (if (i.attention == Attention.PASS) 100 else 0) +
                 (if (urgent.containsMatchIn(s) || critical.containsMatchIn(s)) 15 else 0) + score(s)

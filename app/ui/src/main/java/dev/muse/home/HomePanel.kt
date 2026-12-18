@@ -27,11 +27,14 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     internal val orbitArt by lazy { dashboardArt() }
     internal var wasDefault = false
     internal var inboxOpen = false
+    internal var pendingOpen = false
+    internal var displayedCount = 0
     internal var displayedPicks = emptyList<Highlight>()
     private var chatsChanged = false
     private val refreshChats = Runnable {
         if (!isAttachedToWindow || !prefs.loaded || !hasWindowFocus()) return@Runnable
-        if (returnTo == null) home() else if (inboxOpen) messageInbox()
+        if (returnTo == null || (pendingOpen && pendingMessages().isEmpty())) home()
+        else if (inboxOpen) messageInbox(pendingOpen)
         chatsChanged = false
     }
     private val onChats: () -> Unit = {
@@ -69,7 +72,9 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         if (!hasWindowFocus || !prefs.loaded) return
-        if ((returnTo == null || inboxOpen) && (chatsChanged || displayedPicks != highlights())) refreshChats.run()
+        MessageTriage.current?.processIfDue()
+        if ((returnTo == null || inboxOpen) &&
+            (chatsChanged || displayedPicks != highlights() || displayedCount != pendingMessages().size)) refreshChats.run()
         if (briefing.refreshNeeded() || wasDefault != isHomeApp()) home()
         else refreshUpdates.run()
     }
@@ -156,6 +161,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         onRefresh = null
         updateScreen = null
         inboxOpen = false
+        pendingOpen = false
+        displayedCount = 0
         displayedPicks = emptyList()
         returnTo = onBack
         wallpaper.visibility = if (onBack == null) VISIBLE else GONE
@@ -187,7 +194,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     fun byId(id: String) = apps.find { it.id == id }
     fun appIcon(app: AppEntry, size: Int = 36) = ImageView(host).apply {
         layoutParams = LP(dp(size),dp(size))
-        catalog?.bind(this,app)
+        catalog?.bind(this,app,prefs.themedIcons)
     }
     fun openSpace(space: Space) {
         if (!validSpace(space.url)) return

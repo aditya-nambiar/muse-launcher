@@ -3,7 +3,14 @@ package dev.muse.home
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -66,19 +73,43 @@ class Catalog(ctx: Context, private val update: (List<AppEntry>) -> Unit) : Laun
         }
     }
 
-    fun bind(view: ImageView, app: AppEntry) {
+    private fun loadIcon(app: AppEntry, themed: Boolean): Drawable {
+        val metrics = context.resources.displayMetrics
+        if (!themed) return app.info.getBadgedIcon(metrics.densityDpi)
+        val icon = app.info.getIcon(metrics.densityDpi).mutate()
+        val mono = if (Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
+        val art = if (mono != null) {
+            AdaptiveIconDrawable(ColorDrawable(surface),mono.mutate().apply { setTint(0xffc5bce6.toInt()) })
+        } else icon.apply {
+            // Map luminance to a muted violet range without flattening legacy logos.
+            colorFilter = ColorMatrixColorFilter(floatArrayOf(
+                .129f,.435f,.044f,0f,42f,
+                .120f,.407f,.041f,0f,43f,
+                .138f,.467f,.047f,0f,62f,
+                0f,0f,0f,1f,0f))
+        }
+        val side = (44*metrics.density+.5f).toInt()
+        val bitmap = Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888)
+        art.setBounds(0,0,side,side)
+        art.draw(Canvas(bitmap))
+        // Badge after recolouring. Work and personal profiles must stay distinct.
+        return context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources,bitmap),app.info.user)
+    }
+
+    fun bind(view: ImageView, app: AppEntry, themed: Boolean) {
+        val key = "$themed/${app.id}"
         val request = generation
-        view.tag = app.id
+        view.tag = key
         view.setImageDrawable(null)
-        val cached = icons.get(app.id)
+        val cached = icons.get(key)
         if (cached != null) view.setImageDrawable(cached.newDrawable(context.resources))
         else if (!worker.isShutdown) worker.execute {
-            val icon = runCatching { app.info.getBadgedIcon(context.resources.displayMetrics.densityDpi) }
+            val icon = runCatching { loadIcon(app,themed) }
                 .getOrNull() ?: context.packageManager.defaultActivityIcon
             main.post {
                 if (generation == request) {
-                    icon.constantState?.let { icons.put(app.id,it) }
-                    if (view.tag == app.id) view.setImageDrawable(icon)
+                    icon.constantState?.let { icons.put(key,it) }
+                    if (view.tag == key) view.setImageDrawable(icon)
                 }
             }
         }

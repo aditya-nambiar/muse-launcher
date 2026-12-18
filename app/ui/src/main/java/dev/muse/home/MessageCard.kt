@@ -15,10 +15,10 @@ private fun HomePanel.unlocked() = host.getSystemService(KeyguardManager::class.
 @Suppress("DEPRECATION")
 private fun HomePanel.openMessage(item: ChatItem, expected: PendingIntent) {
     if (!inboxOpen || host.isFinishing || !host.hasWindowFocus() || !unlocked()) return
-    val target = MuseUpdates.currentTargets(listOf(item))[item.message.key]
+    val target = MuseUpdates.currentTargets(listOf(item),pendingOpen)[item.message.key]
     if (target == null || target != expected) {
         notice("This notification changed or expired")
-        messageInbox()
+        messageInbox(pendingOpen)
         return
     }
     val mode = if (Build.VERSION.SDK_INT >= 36)
@@ -69,14 +69,19 @@ internal fun HomePanel.highlights(): List<Highlight> {
     return Digest.summarize(MessageTriage.current?.queue?.visible.orEmpty()).take(3)
 }
 
-internal fun HomePanel.messageInbox() {
+internal fun HomePanel.pendingMessages(): List<MessagePreview> =
+    if (unlocked() && host.triageEnabled()) MessageTriage.current?.waiting.orEmpty() else emptyList()
+
+internal fun HomePanel.messageInbox(pending: Boolean = false) {
     val picks = highlights()
-    val items = picks.flatMap { it.members }
-    val targets = MuseUpdates.currentTargets(items)
+    val waiting = pendingMessages()
+    val items = if (pending) waiting.map { ChatItem(it,Attention.SUMMARY) } else picks.flatMap { it.members }
+    val targets = MuseUpdates.currentTargets(items,pending)
+    val title = if (pending) "Pending notifications" else "Catch up"
     val overlay = FrameLayout(host).apply {
         setBackgroundColor(0x99050810.toInt())
         setOnClickListener { home() }
-        accessibilityPaneTitle = "Catch up"
+        accessibilityPaneTitle = title
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     val sheet = column().apply {
@@ -85,10 +90,17 @@ internal fun HomePanel.messageInbox() {
         isClickable = true
     }
     val bar = row()
-    bar.flex(text("Catch up",21,ink,600))
+    bar.flex(text(title,21,ink,600))
     bar.addView(iconButton("Settings","Filter settings",::messageSettings))
-    bar.addView(iconButton("X","Close catch up",::home))
+    bar.addView(iconButton("X","Close ${title.lowercase()}",::home))
     sheet.put(bar)
+    if (pending && items.isNotEmpty()) {
+        if (MessageTriage.current?.canProcess == true) {
+            sheet.put(button("Process now") {
+                if (unlocked()) MessageTriage.current?.processNow()
+            },top=6)
+        } else sheet.put(text("Processing…",15,muted),top=6)
+    }
     val list = column()
     if (items.isEmpty()) list.put(text("Nothing waiting",16,muted),top=8)
     for (item in items) {
@@ -101,42 +113,108 @@ internal fun HomePanel.messageInbox() {
         card.put(text(title,16,ink,600),top=4)
         card.put(text(m.snippets.ifEmpty { listOf(m.body) }.joinToString("\n"),15,muted),top=5)
         val controls = row()
-        controls.put(text("Hide",15,muted,500).apply {
+        controls.addView(iconButton("SlidersHorizontal","Teach filter") { teachFilter(m,fromPending=pending) })
+        if (!pending) controls.put(text("Hide",15,muted,500).apply {
             gravity = Gravity.CENTER
             setOnClickListener { MessageTriage.current?.defer(item) }
-        },66,48)
+        },55,48)
         targets[m.key]?.let { target ->
             controls.gap(8)
-            controls.flex(button("Open notification",true) { openMessage(item,target) })
+            controls.flex(button("Open",true) { openMessage(item,target) }.apply { contentDescription = "Open notification" })
         }
         card.put(controls,top=8)
         list.put(card,top=8)
     }
+    if (!pending && !MessageTriage.current?.recentHidden.isNullOrEmpty())
+        list.put(button("Review hidden",false,::reviewHidden),top=10)
     sheet.put(scroll(list).apply { isFillViewport = false },h=WRAP,weight=1f)
     overlay.addView(sheet,FrameLayout.LayoutParams(FILL,WRAP,Gravity.BOTTOM).apply {
         setMargins(dp(10),dp(80),dp(10),dp(8))
     })
     displayedPicks = picks
+    pendingOpen = pending
+    displayedCount = waiting.size
     showInbox(overlay)
 }
 
+private fun HomePanel.teachFilter(m: MessagePreview, fromHidden: Boolean = false, fromPending: Boolean = false) {
+    if (!unlocked() || m.redacted) return
+    fun close() {
+        if (fromHidden) reviewHidden() else {
+            home()
+            if (fromPending) messageInbox(true) else if (highlights().isNotEmpty()) messageInbox()
+        }
+    }
+    val c = page("Teach filter",::close)
+    val feedback = Feedback(host)
+    val previous = feedback.get(m)
+    val card = column().apply { pad(16,16); background = box(surface,20) }
+    card.put(text(m.app,16,accent,600))
+    card.put(text(m.body.ifBlank { m.name },16,ink),top=6)
+    c.put(card)
+    c.put(text("For this app and similar wording, including changes to numbers and times",15,muted),top=16)
+    fun choose(label: String, route: Attention?) {
+        c.put(button(label,route != null && previous == route) {
+            if (!unlocked()) return@button
+            MessageTriage.current?.teach(m,route) ?: return@button home()
+            notice(if (route == null) "Choice removed" else "Saved on this phone")
+            close()
+        },top=10)
+    }
+    choose("Interrupt",Attention.PASS)
+    choose("Catch up",Attention.SUMMARY)
+    choose("Hide",Attention.DISCARD)
+    if (previous != null) choose("Forget this choice",null)
+    c.put(text("Silent channels stay silent. Priority contacts and critical alerts keep their own rules.",14,muted),top=14)
+}
+
+private fun HomePanel.reviewHidden() {
+    val c = page("Review hidden",::messageSettings)
+    if (!unlocked()) return
+    val hidden = MessageTriage.current?.recentHidden.orEmpty()
+    c.put(text("Up to 20 active alerts hidden by the filter. Tap one to teach Eclipse.",15,muted))
+    if (hidden.isEmpty()) c.put(text("Nothing hidden",17,ink,550),top=22)
+    for (m in hidden) {
+        val card = column().apply { pad(16,14); background = box(surface,18) }
+        card.put(text(m.app,15,accent,600))
+        card.put(text(m.body.ifBlank { m.name },15,ink).apply { maxLines=3; ellipsize=TextUtils.TruncateAt.END },top=5)
+        card.setOnClickListener { teachFilter(m,true) }
+        c.put(card,top=10)
+    }
+}
+
 internal fun HomePanel.messageSettings() {
-    val c = page("On-device filter",::essentials)
+    val c = page("Attention filter",::essentials)
     val prefs = host.triagePrefs
     val enabled = host.triageEnabled()
+    val ready = JevVault.provisioned(host)
+    val jev = ready && prefs.getBoolean("jev",false)
+    val current = MessageTriage.current
     c.put(caption(when {
         !enabled -> "Off"
         !host.essentialsActive() -> "Paused  ·  Essentials is off"
+        current == null -> "Waiting for notification access"
+        jev -> "Jev  ·  30 min batches"
         else -> "On  ·  This phone only"
     }))
-    c.put(text("A small model sorts personal notifications hidden by Essentials. Nothing is sent to a server. Calls, alarms and Muse reviews keep their own rules.",15,muted),top=12)
-    fun tier(title: String, detail: String) {
-        c.put(text(title,16,ink,550),top=15)
-        c.put(text(detail,14,muted),top=3)
-    }
-    tier("Pass through","One private alert for time-sensitive items. Silent channels stay silent.")
-    tier("Summarize","Up to three highlights on Home, using original wording. Uncertain items go here.")
-    tier("Discard","Noise stays hidden. Turn off Essentials to see originals that are still active.")
+    c.put(text("Jev sends eligible personal alert text and source type to TypeSafe in batches after about 30 minutes, later during sleep. Tap Pending on Home to review or process early. WhatsApp, Telegram, work profiles and detected sensitive alerts stay out. Priority rules, feedback and Catch up run on this phone.",15,muted),top=12)
+    if (jev && current != null) c.put(text("This session  ·  ${current.classified} Jev decisions  ·  ${current.fallbacks} fallbacks",14,accent),top=12)
+    if (jev) current?.lastFailure?.let { c.put(text("Last fallback · $it",14,muted),top=4) }
+    if (ready) c.put(button(if (jev) "Switch to local only" else "Use hosted Jev") {
+        prefs.edit().putBoolean("jev",!jev).apply()
+        MuseUpdates.triageChanged()
+        messageSettings()
+    },top=12)
+    val feedback = Feedback(host)
+    c.put(caption("Your feedback  ·  ${feedback.count} saved"),top=20)
+    c.put(text("Tap the sliders on a Catch up item to change how similar alerts are handled. Hide alone is temporary.",15,muted),top=8)
+    c.put(button("Review hidden",false,::reviewHidden),top=10)
+    if (feedback.count > 0) c.put(button("Reset learned choices") {
+        val confirm = page("Reset feedback?",::messageSettings)
+        confirm.put(text("Remove all saved attention choices from this phone?",16))
+        confirm.put(button("Reset choices",true) { feedback.reset(); MuseUpdates.triageChanged(); messageSettings() },top=20)
+        confirm.put(button("Cancel",false,::messageSettings),top=10)
+    },top=10)
     c.put(button(if (enabled) "Turn off filter" else "Turn on filter",!enabled) {
         runCatching { host.enableTriage(!enabled) }.onFailure {
             notice("Turn on Essentials and allow priority alerts first.")

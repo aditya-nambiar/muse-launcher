@@ -27,7 +27,12 @@ fun HomePanel.edit() {
     option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
     option(c,"Orbit","App groups","Choose names, icons and apps",::groupsEditor)
     option(c,"Star","Favorite Spaces","Pin up to five Spaces",::spacesEditor)
-    option(c,"Palette","Group icons",if (prefs.showIcons) "Shown" else "Hidden") {
+    option(c,"Palette","App icons",if (prefs.themedIcons) "Eclipse · Muted lavender" else "Original colours") {
+        prefs.themedIcons = !prefs.themedIcons
+        prefs.save()
+        edit()
+    }
+    option(c,"LayoutGrid","Group icons",if (prefs.showIcons) "Shown" else "Hidden") {
         prefs.showIcons = !prefs.showIcons
         prefs.save()
         edit()
