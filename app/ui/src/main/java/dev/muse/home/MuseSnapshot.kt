@@ -45,3 +45,12 @@ internal data class MuseSnapshot(val version: Long, val lines: List<UpdateLine>)
 
 internal fun MuseSnapshot?.accepts(next: MuseSnapshot) = this == null ||
     next.version > version || (next.version == version && incomplete && !next.incomplete)
+
+// The full snapshot remains in Muse updates. Home only interrupts for explicit asks
+// or alerts. Keep original indices so Later always hides the correct choice.
+internal fun MuseSnapshot.homeDecisions(hidden: Int) = decisions.withIndex().filter {
+    hidden and (1 shl it.index) == 0 &&
+        it.value.body.endsWith("?") && it.value.body.length > 1
+}
+internal val MuseSnapshot.urgent get() = lines.firstOrNull { it.kind == Kind.ALERT }
+internal fun MuseSnapshot.needsAttention(hidden: Int) = urgent != null || homeDecisions(hidden).isNotEmpty()

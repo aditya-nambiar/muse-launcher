@@ -4,22 +4,30 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v7 · Local Muse updates
+## Eclipse v8 · Essentials
+
+On Android 15 or newer, hold the clock and open **Notifications**. Enable Muse updates, Do Not Disturb access and review alerts, then choose **Turn on Essentials**. The app creates its own priority mode. Calls from anyone, alarms, media playback and existing Android priority channels are allowed. Review the phone’s Do Not Disturb exceptions separately. Emergency and system alerts follow device rules. Other modes may impose additional restrictions.
+
+Android hides interrupted notifications from the shade, lock screen, pop-ups, badges and status bar. Choose **Turn off Essentials** to reveal still-active notifications. Apps can withdraw or expire their own alerts. Eclipse keeps no notification archive and never cancels another app’s notification. Samsung can remove the mode during package replacement. Eclipse checks once after an upgrade to restore a missing opted-in rule. Check the switch after updating.
+
+While Essentials is active, the personal Muse app’s **Needs your action** channel can generate a single generic **Review in Muse** alert through Eclipse. It opens a Muse-provided activity or the app. The channel is a routing hint. Delivery and the presence of an actual approval are up to Muse. Suggestions, chats and routine task updates do not generate this alert. Eclipse does not send other apps’ notification data to Muse. It cannot prioritize events that only exist on the phone.
+
+## Local Muse updates
 
 Long-press the clock and choose **Muse updates → Notification access → Eclipse · Muse updates**. Android grants access across apps. This service immediately filters by personal profile and Muse package, independent of the optional general Kvaesitso listener. No accessibility permission is needed. Disable the same switch to disconnect. Returning Home with access off clears this cache.
 
-A tagged scheduled message can temporarily replace the widget or compact dashboard. Tap the header to see the whole snapshot, open the configured dashboard, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through decisions. **Later** hides one on this device until the next snapshot. **Review in Muse** uses the active Muse notification's activity when available and otherwise opens the installed Muse app. Muse controls the destination and all authorizations. A tap never sends a reply, approves a request, or executes text from a notification.
+Only tagged alerts and decision questions ending in a question mark replace the dashboard. For routine summaries use **Muse updates → View latest update**. Tap the header to see the whole snapshot, open the configured dashboard, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through decisions. **Later** hides one on this device until the next snapshot. **Review in Muse** uses the active Muse notification's activity when available and otherwise opens the installed Muse app. Muse controls the destination and all authorizations. A tap never sends a reply, approves a request, or executes text from a notification.
 
 ### Publishing from Muse
 
 Configure a separate task in your own main Muse chat. Example instructions for the task follow.
 
-> Each day at 7 AM America/Los_Angeles, publish a single plain-text summary here. Use at most 90 ASCII characters total. Begin with E7 and the actual UTC generation minute in yyyyMMddHHmm, separated by a space. Add one or more labeled fields separated by spaces. Finish with a space and END. Include only current verified facts safe to display on a notification. Prefer pending decisions. Shorten content to fit, without truncating the end marker. No external actions.
+> Each day at 7 AM America/Los_Angeles, publish a single plain-text summary here. Use at most 90 ASCII characters total. Begin with E7 and the actual UTC generation minute in yyyyMMddHHmm, separated by a space. Add one or more labeled fields separated by spaces. Finish with a space and END. Include only current verified facts safe to display on a notification. Select only consequential deadlines, significant changes or unresolved decisions before the next run. Use ALERT for time-sensitive changes and DECISION for a specific question ending in a question mark. Omit routine, test and already handled items. Stay silent when there is nothing actionable, or use BRIEFING: Quiet if a message is required. Shorten content to fit, preserving the end marker. No external actions.
 
 Example of the format with a fictional timestamp and data
 
 ```text
-E7 202612181500 BRIEFING: Inbox sorted TODAY: Meeting 9am DECISION: Review draft END
+E7 202612181500 ALERT: Leave by 8:25am DECISION: Move the 9am meeting? END
 ```
 
 Supported labels are `BRIEFING:`, `TODAY:`, `DECISION:`, `ALERT:` and `COMPLETED:`. Repeat DECISION for multiple choices. Each minute identifies one complete replacement. An incomplete newer message hides earlier requests until repaired by a valid message with the same or newer timestamp. Older updates and duplicates are ignored. Messages older than 24 hours or over five minutes ahead of device time are ignored.

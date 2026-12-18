@@ -33,7 +33,9 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         if (host.updates().contains(UPDATE_KEY)) host.updates().edit().clear().apply()
         return null
     }
-    internal fun homeSnapshot() = visibleUpdate()?.takeUnless { host.updates().getBoolean("hidden",false) }
+    internal fun homeSnapshot() = visibleUpdate()?.takeIf {
+        !host.updates().getBoolean("hidden",false) && it.needsAttention(host.updates().getInt("later",0))
+    }
     private val refreshUpdates = Runnable {
         if (!isAttachedToWindow || !prefs.loaded) return@Runnable
         if (returnTo == null) {

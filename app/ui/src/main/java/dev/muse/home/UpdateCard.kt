@@ -42,10 +42,8 @@ private fun HomePanel.reviewUpdate(value: MuseSnapshot) {
 
 internal fun HomePanel.updateCard(value: MuseSnapshot): View {
     val hidden = host.updates().getInt("later",0)
-    val pending = value.decisions.withIndex().filter { hidden and (1 shl it.index) == 0 }
-    val info = value.lines.filter { it.kind != Kind.DECISION }
-    val heading = info.firstOrNull { it.kind == Kind.BRIEFING } ?: info.firstOrNull()
-    val sub = info.firstOrNull { it.kind != Kind.BRIEFING && it != heading }
+    val pending = value.homeDecisions(hidden)
+    val alert = value.urgent
     val container = column()
     var index = 0
     fun render() {
@@ -62,7 +60,7 @@ internal fun HomePanel.updateCard(value: MuseSnapshot): View {
         val top = row()
         top.addView(glyph("AudioLines",18,accent))
         top.gap(7)
-        top.flex(caption(if (pending.isEmpty()) "Muse" else "Muse  ·  Needs you").apply { setTextColor(accent) })
+        top.flex(caption("Muse  ·  Needs you").apply { setTextColor(accent) })
         top.put(text(stamp(value),12,muted),WRAP)
         top.gap(9)
         top.addView(glyph("ChevronRight",16,muted))
@@ -76,13 +74,8 @@ internal fun HomePanel.updateCard(value: MuseSnapshot): View {
                 setOnClickListener { updateDetails() }
             },top=2)
         }
-        if (value.incomplete) summary("Update incomplete",16,ink,2)
-        else if (pending.isEmpty()) {
-            summary(heading?.body ?: "Decisions saved for later",18,ink,2)
-            if (sub != null) summary(sub.body,14,muted,2)
-        } else {
-            if (heading != null) summary(heading.body,14,muted,1)
-            if (sub?.kind == Kind.TODAY) summary(sub.body,13,muted,1)
+        if (alert != null) summary(alert.body,if (pending.isEmpty()) 18 else 14,ink,2)
+        if (pending.isNotEmpty()) {
             val current = pending[index]
             val title = row()
             title.flex(text(current.value.body,18,ink,600).apply {
@@ -113,7 +106,6 @@ internal fun HomePanel.updateCard(value: MuseSnapshot): View {
             buttons.flex(button("Review in Muse",true) { reviewUpdate(value) })
             card.put(buttons,top=4)
         }
-        if (value.incomplete) card.put(button("Open Muse") { reviewUpdate(value) },top=8)
         card.gap(if (pending.isEmpty() && !value.incomplete) 11 else 6)
         container.put(card)
     }
@@ -157,7 +149,7 @@ internal fun HomePanel.updateSettings() {
         else -> "Latest  ·  " + stamp(current)
     }))
     c.put(text("Android grants notification access across apps. Choose Eclipse · Muse updates. This listener filters for Muse in your personal profile and stores only the latest tagged update on this phone.",15,muted),top=14)
-    c.put(text("An update replaces the briefing widget for up to 24 hours. Swipe between decisions. Later hides one here until the next update. Review opens Muse, where you decide.",15,muted),top=14)
+    c.put(text("Only alerts and direct requests appear on Home. Open the latest update here for routine details. Swipe between decisions. Later hides one until the next update.",15,muted),top=14)
     c.put(button("Notification access",true) {
         val detail = Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(AndroidSettings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
@@ -167,7 +159,7 @@ internal fun HomePanel.updateSettings() {
         }.onFailure { notice("Open Notification access in Android Settings") }
     },top=20)
     if (current != null) {
-        if (host.updates().getBoolean("hidden",false)) c.put(button("Restore on Home") {
+        if (current.needsAttention(host.updates().getInt("later",0)) && host.updates().getBoolean("hidden",false)) c.put(button("Restore on Home") {
             host.updates().edit().remove("hidden").apply()
             home()
         },top=10)

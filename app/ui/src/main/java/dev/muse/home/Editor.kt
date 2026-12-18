@@ -39,6 +39,8 @@ fun HomePanel.edit() {
         briefing.choose(ASK)
     }
     option(c,"Sparkles","Muse updates",if (host.hasUpdates()) "On · Stored on this phone" else "Off",::updateSettings)
+    if (android.os.Build.VERSION.SDK_INT >= 35) option(c,"Moon","Notifications",
+        if (host.essentialsActive()) "Essentials · On" else "Essentials · Off",::essentials)
     option(c,"CalendarDays","Briefing widget",if (briefing.dashboardTarget != null) "Compact · Briefing & requests" else "Dashboard shortcut or widget",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)

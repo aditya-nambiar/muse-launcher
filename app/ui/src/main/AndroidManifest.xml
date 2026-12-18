@@ -10,6 +10,9 @@
     <uses-permission android:name="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER"/>
     <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk,com.kieronquinn.app.smartspacer.sdk.client" />
 
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application>
 
         <activity
@@ -98,6 +101,12 @@
                 <data android:mimeType="application/vnd.de.mm20.launcher2.theme" />
             </intent-filter>
         </activity>
+        <receiver android:name="dev.muse.home.EssentialsUpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.AUTOMATIC_ZEN_RULE_STATUS_CHANGED" />
+            </intent-filter>
+        </receiver>
         <service android:name="dev.muse.home.MuseUpdates"
             android:exported="false" android:label="Eclipse · Muse updates"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

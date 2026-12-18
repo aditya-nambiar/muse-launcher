@@ -59,12 +59,40 @@ internal fun notificationLines(n: Notification): Sequence<String> = sequence {
 // Keep this opt-in service independent from Kvaesitso's general notification repository.
 // No network, polling, ranking callbacks, notification dismissal or RemoteInput.
 class MuseUpdates : NotificationListenerService() {
+    private val requests = mutableMapOf<String, ReviewTarget>()
+    private fun syncReview() {
+        if (Build.VERSION.SDK_INT < 35) return
+        val source = requests.maxByOrNull { it.value.posted }
+        val rank = Ranking()
+        if (source == null || currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_PRIORITY ||
+            !essentialsActive() || !currentRanking.getRanking(source.key,rank) ||
+            rank.matchesInterruptionFilter()) {
+            alerts.cancel(REVIEW_ID)
+        } else {
+            try { postReview(source.value) } catch (_: SecurityException) { alerts.cancel(REVIEW_ID) }
+        }
+    }
+    override fun onInterruptionFilterChanged(filter: Int) {
+        if (requests.isNotEmpty()) syncReview()
+    }
     override fun onListenerConnected() {
         super.onListenerConnected()
         val current = runCatching { activeNotifications }.getOrNull() ?: return
+        connected = this
+        requests.clear()
+        current.forEach { source -> reviewTarget(source)?.let { requests[source.key] = it } }
         current.forEach(::read)
+        syncReview()
     }
-    override fun onNotificationPosted(sbn: StatusBarNotification) = read(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName != MUSE_PACKAGE || sbn.user != Process.myUserHandle()) return
+        val request = reviewTarget(sbn)
+        if (request != null) {
+            requests[sbn.key] = request
+            syncReview()
+        } else if (requests.remove(sbn.key) != null) syncReview()
+        read(sbn)
+    }
     private fun read(sbn: StatusBarNotification) {
         if (sbn.packageName != MUSE_PACKAGE || sbn.user != Process.myUserHandle()) return
         if (target?.key == sbn.key) target = null
@@ -80,18 +108,30 @@ class MuseUpdates : NotificationListenerService() {
         }
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.packageName != MUSE_PACKAGE) return
+        if (requests.remove(sbn.key) != null) syncReview()
         if (target?.key == sbn.key) target = null
     }
     override fun onListenerDisconnected() {
-        target = null
+        disconnect()
         super.onListenerDisconnected()
     }
     override fun onDestroy() {
-        target = null
+        disconnect()
         super.onDestroy()
+    }
+    private fun disconnect() {
+        if (connected === this) {
+            connected = null
+            target = null
+            requests.clear()
+            alerts.cancel(REVIEW_ID)
+        }
     }
     private data class Target(val key: String,val version: Long,val open: PendingIntent)
     companion object {
+        private var connected: MuseUpdates? = null
+        internal fun modeChanged() { connected?.syncReview() }
         private var target: Target? = null
         @Suppress("DEPRECATION")
         internal fun review(activity: Activity, version: Long): Boolean {

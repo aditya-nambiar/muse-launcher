@@ -81,8 +81,26 @@ class UpdateTest {
         assertTrue(card.find("1 / 2")!!.performClick())
         assertNotNull(card.find("Time?"))
         assertNull(card.find("Approve"))
-        val quiet = p.updateCard(read("E7 202612180010 BRIEFING: Morning ready END")!!)
-        assertNotNull(quiet.find("Morning ready"))
-        assertNull(quiet.find("Later"))
+        assertNull(card.find("Inbox sorted."))
+        assertFalse(read("E7 202612180010 BRIEFING: Morning ready END")!!.needsAttention(0))
+        assertFalse(read(first)!!.needsAttention(3))
+        assertTrue(read(first)!!.needsAttention(1))
+        assertTrue(read(next)!!.needsAttention(1))
+        val urgent = p.updateCard(read(next)!!)
+        assertNotNull(urgent.find("Delay."))
+        assertNull(urgent.find("Route picked."))
+    }
+
+    @Test fun onlyExplicitRequestsReachHome() {
+        for (body in listOf("BRIEFING: Quiet","COMPLETED: Sent","TODAY: 10am",
+            "BRIEFING: No verified update DECISION: An optional choice", "DECISION: Check swipe",
+            "DECISION: ?", "BRIEFING: News...")) {
+            assertFalse(body,read("E7 202612180011 $body END")!!.needsAttention(0))
+        }
+        val mixed = read("E7 202612180011 DECISION: FYI DECISION: Move meeting? END")!!
+        assertEquals(1,mixed.homeDecisions(0).single().index)
+        assertTrue(mixed.needsAttention(1))
+        assertFalse(mixed.needsAttention(2))
+        assertTrue(read("E7 202612180011 ALERT: Leave by 8 END")!!.needsAttention(0))
     }
 }
