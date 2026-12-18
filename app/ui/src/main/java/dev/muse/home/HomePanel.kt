@@ -88,6 +88,15 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     private var returnTo: (() -> Unit)? = null
     private var catalog: Catalog? = null
     var navInset = 0
+    private var imeInset = 0
+    private fun applyBottomInset() {
+        // Gboard can finish hiding after the drawer is detached without a final
+        // zero IME inset. Only a screen with a text editor may reserve that space.
+        val keyboard = if (returnTo != null && !inboxOpen && content.findFocus() is EditText)
+            imeInset else 0
+        content.setPadding(content.paddingLeft,content.paddingTop,content.paddingRight,
+            maxOf(dp(20),navInset,keyboard))
+    }
     val content = FrameLayout(host)
     val wallpaper = ImageView(host).apply {
         setImageBitmap(bitmap("muse_horizon.png"))
@@ -101,8 +110,10 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             navInset = bars.bottom
-            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
-            content.setPadding(bars.left, maxOf(bars.top,dp(36)), bars.right, maxOf(dp(20),navInset,keyboard))
+            imeInset = if (insets.isVisible(WindowInsets.Type.ime()))
+                insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            content.setPadding(bars.left,maxOf(bars.top,dp(36)),bars.right,content.paddingBottom)
+            applyBottomInset()
             insets
         }
     }
@@ -140,6 +151,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
     fun show(view: View, onBack: (() -> Unit)? = null) {
         requireNotNull(host.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(windowToken,0)
+        content.findFocus()?.clearFocus()
+        imeInset = 0
         onRefresh = null
         updateScreen = null
         inboxOpen = false
@@ -148,6 +161,19 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         wallpaper.visibility = if (onBack == null) VISIBLE else GONE
         content.removeAllViews()
         content.addView(view, LayoutParams(FILL,FILL))
+        applyBottomInset()
+        requestApplyInsets()
+    }
+
+    internal fun showInbox(sheet: View) {
+        // Keep Home as the backdrop. Only the sheet is interactive or accessible.
+        if (inboxOpen) content.removeViewAt(content.childCount - 1)
+        content.getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        content.getChildAt(0).clearFocus()
+        returnTo = ::home
+        inboxOpen = true
+        applyBottomInset()
+        content.addView(sheet, LayoutParams(FILL,FILL))
     }
 
     fun open(app: AppEntry, voice: String = "") {
@@ -234,6 +260,9 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
 
     fun keyboard(field: EditText) {
         field.requestFocus()
-        field.post { requireNotNull(host.getSystemService(InputMethodManager::class.java)).showSoftInput(field,0) }
+        field.post {
+            if (field.isAttachedToWindow && field.hasFocus())
+                requireNotNull(host.getSystemService(InputMethodManager::class.java)).showSoftInput(field,0)
+        }
     }
 }

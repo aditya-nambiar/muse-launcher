@@ -289,7 +289,7 @@ class HomeTest {
             assertEquals(3,displayedPicks.size)
             tap("Chat  ·  Friend 4")
             render("catch-up-detail")
-            assertEquals(3,tree().filterIsInstance<TextView>().count { it.text=="Open app" })
+            assertEquals(3,tree().filterIsInstance<TextView>().count { it.text=="Hide" })
             assertTrue(inboxOpen)
             routing.defer(routing.queue.visible.first())
             messageInbox()
@@ -300,5 +300,53 @@ class HomeTest {
         } finally {
             MessageTriage.current = null
         }
+    }
+
+    @Test fun drawerNeverLeavesKeyboardSpaceOnHome() = with(panel()) {
+        val ime = android.view.WindowInsets.Type.ime()
+        val bars = android.view.WindowInsets.Type.systemBars()
+        val insets = android.view.WindowInsets.Builder()
+            .setInsets(bars,android.graphics.Insets.of(0,dp(36),0,dp(48)))
+            .setInsets(ime,android.graphics.Insets.of(0,0,0,dp(320)))
+            .setVisible(ime,true).build()
+        drawer(true)
+        input().requestFocus()
+        dispatchApplyWindowInsets(insets)
+        assertEquals(dp(320),content.paddingBottom)
+        assertTrue(back())
+        assertEquals(dp(48),content.paddingBottom)
+        // A late frame from the hide animation must not resize Home again.
+        dispatchApplyWindowInsets(insets)
+        assertEquals(dp(48),content.paddingBottom)
+        render("after-keyboard")
+        val search = label("Search or ask")
+        val bounds = android.graphics.Rect(0,0,search.width,search.height)
+        offsetDescendantRectToMyCoords(search,bounds)
+        assertTrue(bounds.height() > 0 && bounds.bottom <= height - dp(48))
+        assertTrue(bounds.top > height / 2)
+    }
+
+    @Test fun catchUpKeepsHomeAndShowsBothItemsFromOneApp() = with(panel()) {
+        val routing = MessageTriage(host) { 3 }
+        MessageTriage.current = routing
+        host.triagePrefs.edit().putBoolean("enabled",true).commit()
+        try {
+            for (i in 1..2) routing.queue.put(MessagePreview("key$i","travel","Travel","Trip $i",
+                "Check reservation $i tomorrow",i.toLong()),Attention.SUMMARY)
+            home()
+            val homeView = content.getChildAt(0)
+            val first = displayedPicks.single()
+            tap(first.line)
+            assertSame(homeView,content.getChildAt(0))
+            assertEquals(2,content.childCount)
+            assertEquals("Check reservation 1 tomorrow",label("Check reservation 1 tomorrow").text)
+            assertEquals(2,tree().filterIsInstance<TextView>().count { it.text == "Hide" })
+            assertFalse(tree().filterIsInstance<TextView>().any { it.text in listOf("Open app","Open notification") })
+            messageInbox()
+            assertEquals(2,content.childCount)
+            assertTrue(back())
+            assertEquals(1,content.childCount)
+            assertFalse(back())
+        } finally { MessageTriage.current = null }
     }
 }

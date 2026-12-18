@@ -149,6 +149,22 @@ class MuseUpdates : NotificationListenerService() {
     private data class Target(val key: String,val version: Long,val open: PendingIntent)
     companion object {
         private var connected: MuseUpdates? = null
+        // Resolve the exact live notification on explicit tap, never an app's
+        // default activity, an action button, or a saved intent from an older item.
+        internal fun currentTargets(items: List<ChatItem>): Map<String,PendingIntent> {
+            val service = connected ?: return emptyMap()
+            if (Build.VERSION.SDK_INT < 35 || !service.triageEnabled() || !service.essentialsActive())
+                return emptyMap()
+            val byKey = items.filter { !it.message.protected && service.chats.queue[it.message.key] == it }
+                .associateBy { it.message.key }
+            if (byKey.isEmpty()) return emptyMap()
+            return runCatching {
+                service.getActiveNotifications(byKey.keys.toTypedArray()).orEmpty().mapNotNull { sbn ->
+                    val item = byKey[sbn.key] ?: return@mapNotNull null
+                    sbn.contentTarget(item.message,service.packageName)?.let { sbn.key to it }
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
         internal fun modeChanged() { connected?.syncReview(); triageChanged() }
         internal fun triageChanged() { connected?.restoreChats() }
         private var target: Target? = null
@@ -173,5 +189,13 @@ class MuseUpdates : NotificationListenerService() {
                 false
             }
         }
+    }
+}
+
+internal fun StatusBarNotification.contentTarget(shown: MessagePreview, launcher: String): PendingIntent? {
+    if (Build.VERSION.SDK_INT < 35 || shown.protected || shown.key != key || shown.pkg != packageName ||
+        !eligible(launcher) || preview(shown.app) != shown) return null
+    return notification.contentIntent?.takeIf {
+        it.isActivity && it.isImmutable && it.creatorUid == uid && it.creatorPackage == packageName
     }
 }

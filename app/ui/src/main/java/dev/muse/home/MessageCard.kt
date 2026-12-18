@@ -1,18 +1,37 @@
 package dev.muse.home
 
+import android.app.ActivityOptions
 import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.os.Build
+import android.view.View
+import android.widget.FrameLayout
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 
 private fun HomePanel.unlocked() = host.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
 
-private fun HomePanel.openMessage(item: ChatItem) {
-    val current = MessageTriage.current ?: return
-    if (current.queue[item.message.key] != item || !host.hasWindowFocus() || !unlocked()) return
-    // Never delegate an app-defined PendingIntent or action under launcher privileges.
-    val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == item.message.pkg }
-    if (app != null) open(app) else notice("Open the original from Android notifications")
+@Suppress("DEPRECATION")
+private fun HomePanel.openMessage(item: ChatItem, expected: PendingIntent) {
+    if (!inboxOpen || host.isFinishing || !host.hasWindowFocus() || !unlocked()) return
+    val target = MuseUpdates.currentTargets(listOf(item))[item.message.key]
+    if (target == null || target != expected) {
+        notice("This notification changed or expired")
+        messageInbox()
+        return
+    }
+    val mode = if (Build.VERSION.SDK_INT >= 36)
+        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+    else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+    try {
+        val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode)
+        target.send(host,0,null,null,null,null,options.toBundle())
+    } catch (_: PendingIntent.CanceledException) {
+        notice("This notification has expired")
+    } catch (_: SecurityException) {
+        notice("This notification can’t be opened")
+    }
 }
 
 private fun Highlight.heading(): String {
@@ -41,7 +60,7 @@ internal fun HomePanel.digestCard(highlights: List<Highlight>) = row().apply {
     flex(content)
     gap(6)
     addView(glyph("ChevronRight",18,muted))
-    setOnClickListener { messageInbox() }
+    setOnClickListener { if (parent != null && !inboxOpen) messageInbox() }
     setOnLongClickListener { messageSettings(); true }
 }
 
@@ -51,32 +70,54 @@ internal fun HomePanel.highlights(): List<Highlight> {
 }
 
 internal fun HomePanel.messageInbox() {
-    val c = page("Catch up",::home)
     val picks = highlights()
-    if (picks.isEmpty()) c.put(text("Nothing waiting",16,muted))
-    picks.forEach { pick ->
-        val item = pick.item
+    val items = picks.flatMap { it.members }
+    val targets = MuseUpdates.currentTargets(items)
+    val overlay = FrameLayout(host).apply {
+        setBackgroundColor(0x99050810.toInt())
+        setOnClickListener { home() }
+        accessibilityPaneTitle = "Catch up"
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    val sheet = column().apply {
+        background = box(0xff181a26.toInt(),26,line)
+        pad(16,12)
+        isClickable = true
+    }
+    val bar = row()
+    bar.flex(text("Catch up",21,ink,600))
+    bar.addView(iconButton("Settings","Filter settings",::messageSettings))
+    bar.addView(iconButton("X","Close catch up",::home))
+    sheet.put(bar)
+    val list = column()
+    if (items.isEmpty()) list.put(text("Nothing waiting",16,muted),top=8)
+    for (item in items) {
+        val m = item.message
         val card = column()
-        card.background = box(0xff1c1c2b.toInt(),22,0xff38364b.toInt())
-        card.pad(16,14)
-        card.put(caption(if (item.attention == Attention.PASS) "Priority" else "Summary").apply { setTextColor(accent) })
-        card.put(text(pick.heading(),17,ink,550).apply { maxLines=2; ellipsize=TextUtils.TruncateAt.END },top=7)
-        card.put(text(pick.line,15,muted).apply { maxLines=4; ellipsize=TextUtils.TruncateAt.END },top=5)
+        card.background = box(surface,18)
+        card.pad(14,10)
+        val title = if (m.name.isBlank() || m.name.equals(m.app,true)) m.app else "${m.app}  ·  ${m.name}"
+        if (item.attention == Attention.PASS) card.put(caption("Priority").apply { setTextColor(accent) })
+        card.put(text(title,16,ink,600),top=4)
+        card.put(text(m.snippets.ifEmpty { listOf(m.body) }.joinToString("\n"),15,muted),top=5)
         val controls = row()
-        controls.flex(text("Hide",15,muted,500).apply {
+        controls.put(text("Hide",15,muted,500).apply {
             gravity = Gravity.CENTER
             setOnClickListener { MessageTriage.current?.defer(item) }
-        },48)
-        controls.gap(8)
-        controls.flex(button("Open app",false) { openMessage(item) })
+        },66,48)
+        targets[m.key]?.let { target ->
+            controls.gap(8)
+            controls.flex(button("Open notification",true) { openMessage(item,target) })
+        }
         card.put(controls,top=8)
-        c.put(card,top=10)
+        list.put(card,top=8)
     }
-    c.put(text("Selected on this phone. Hide only removes the highlight.",14,muted),top=18)
-    c.put(button("Filter settings",false,::messageSettings),top=14)
-    c.put(button("Done",true,::home),top=10)
+    sheet.put(scroll(list).apply { isFillViewport = false },h=WRAP,weight=1f)
+    overlay.addView(sheet,FrameLayout.LayoutParams(FILL,WRAP,Gravity.BOTTOM).apply {
+        setMargins(dp(10),dp(80),dp(10),dp(8))
+    })
     displayedPicks = picks
-    inboxOpen = true
+    showInbox(overlay)
 }
 
 internal fun HomePanel.messageSettings() {

@@ -81,7 +81,9 @@ internal fun StatusBarNotification.preview(app: String): MessagePreview {
     return MessagePreview(key,packageName,app,title,body,stamp,group,direct,snippets=snippets)
 }
 
-internal data class Highlight(val item: ChatItem,val line: String,val count: Int)
+internal data class Highlight(val item: ChatItem, val line: String, val members: List<ChatItem>) {
+    val count get() = members.size
+}
 
 // Extractive digest. Group by conversation for chats or by package for other apps.
 // Retain one verbatim sentence from each group. No generated facts or cloud calls.
@@ -104,7 +106,7 @@ internal object Digest {
             (if (i.attention == Attention.PASS) 100 else 0) +
                 (if (urgent.containsMatchIn(s) || critical.containsMatchIn(s)) 15 else 0) + score(s)
         } ?: (group.first() to "New notification")
-        Highlight(item,line,group.size)
+        Highlight(item,line,listOf(item) + group.filterNot { it === item })
     }.sortedWith(compareBy<Highlight> { it.item.attention }.thenByDescending { score(it.line) }
         .thenByDescending { it.item.message.time })
 }
