@@ -26,6 +26,19 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     internal val briefing = Briefing(this)
     internal val orbitArt by lazy { dashboardArt() }
     internal var wasDefault = false
+    internal var inboxOpen = false
+    internal var displayedPicks = emptyList<Highlight>()
+    private var chatsChanged = false
+    private val refreshChats = Runnable {
+        if (!isAttachedToWindow || !prefs.loaded || !hasWindowFocus()) return@Runnable
+        if (returnTo == null) home() else if (inboxOpen) messageInbox()
+        chatsChanged = false
+    }
+    private val onChats: () -> Unit = {
+        chatsChanged = true
+        removeCallbacks(refreshChats)
+        if (hasWindowFocus()) postDelayed(refreshChats,150)
+    }
     internal var displayedSnapshot: MuseSnapshot? = null
     internal var updateScreen: (() -> Unit)? = null
     internal fun visibleUpdate(): MuseSnapshot? {
@@ -56,6 +69,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         if (!hasWindowFocus || !prefs.loaded) return
+        if ((returnTo == null || inboxOpen) && (chatsChanged || displayedPicks != highlights())) refreshChats.run()
         if (briefing.refreshNeeded() || wasDefault != isHomeApp()) home()
         else refreshUpdates.run()
     }
@@ -96,6 +110,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         requestApplyInsets()
+        MessageTriage.onChange = onChats
         host.updates().registerOnSharedPreferenceChangeListener(updateListener)
         briefing.start()
         catalog = Catalog(host) { entries ->
@@ -107,6 +122,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
 
     override fun onDetachedFromWindow() {
+        if (MessageTriage.onChange === onChats) MessageTriage.onChange = null
+        removeCallbacks(refreshChats)
         host.updates().unregisterOnSharedPreferenceChangeListener(updateListener)
         removeCallbacks(refreshUpdates)
         briefing.stop()
@@ -125,6 +142,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         requireNotNull(host.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(windowToken,0)
         onRefresh = null
         updateScreen = null
+        inboxOpen = false
+        displayedPicks = emptyList()
         returnTo = onBack
         wallpaper.visibility = if (onBack == null) VISIBLE else GONE
         content.removeAllViews()

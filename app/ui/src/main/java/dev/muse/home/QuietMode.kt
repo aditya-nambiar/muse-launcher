@@ -141,7 +141,7 @@ internal fun HomePanel.essentials() {
     c.put(caption(if (active) "Essentials  ·  On" else "Essentials  ·  Off"))
     c.put(text("Calls, alarms and Muse requests",20,ink,600),top=16)
     c.put(text("Android hides other alerts across your phone. Emergency alerts and any apps you allow through Do Not Disturb can still interrupt. Turn this off to see notifications that are still active.",15,muted),top=10)
-    c.put(text("Eclipse groups Muse’s “Needs your action” notifications into one private alert. Open it to review in Muse. Other apps’ notifications stay on your phone.",15,muted),top=14)
+    c.put(text("Eclipse groups Muse’s “Needs your action” notifications into one private alert. Open it to review in Muse. The optional local filter can also surface important items from other apps.",15,muted),top=14)
     fun change(on: Boolean) {
         runCatching { host.setEssentials(on,host.componentName) }.onFailure {
             notice(if (on && !host.reviewAllowed()) "Check the Muse review exception in Do Not Disturb"
@@ -165,6 +165,7 @@ internal fun HomePanel.essentials() {
         !active -> c.put(button("Turn on Essentials",true) { change(true) },top=20)
         !host.reviewAllowed() -> c.put(text("Muse review alerts are blocked. Check Do Not Disturb exceptions."),top=12)
     }
+    c.put(button(if (host.triageEnabled()) "On-device filter · On" else "On-device filter · Off",false,::messageSettings),top=12)
     c.put(button("Do Not Disturb settings") { settings(Intent("android.settings.ZEN_MODE_SETTINGS")) },top=10)
     c.put(button("Done",false,::home),top=10)
     updateScreen = ::essentials

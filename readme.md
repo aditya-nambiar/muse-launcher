@@ -4,13 +4,25 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v8 · Essentials
+## Eclipse v9 · On-device notification filter
+
+Hold the clock, open **Notifications**, turn on **Essentials**, then choose **On-device filter → Turn on filter**. The filter is opt-in. Turning it off keeps Essentials active. To see the original notifications that apps still have posted, turn off Essentials.
+
+- **Pass** posts a private, generic Eclipse alert for urgent items. Android keeps the source notification hidden. The alert opens Home. Silent channels stay silent, multiple priority items share one alert, and the phone or a connected watch may suppress sound. No replies or approvals are performed.
+- **Summary** groups by conversation or source app and selects representative sentences on Home. Tap **Catch up** for up to three highlights. **Open app** launches the source app. **Hide** hides that item in the current session. Exact priority display names can be configured for direct chats. Display names do not authenticate anyone.
+- **Discard** omits likely noise from Eclipse without cancelling the original. Closing a notification in another app also removes its highlight. Android can withdraw notifications before the launcher sees them.
+
+The scope is personal-profile notifications intercepted by Essentials. The filter skips system services, secret and ongoing notifications, muted WhatsApp channels, calls, alarms, group summaries, work profiles, Eclipse itself and Muse (handled separately below). Sensitive code patterns get a generic label. Detection is imperfect. Personal text may appear on your unlocked Home. The filter uses an in-memory queue of up to 64 active items and reads up to six recent chat snippets per item. It writes no notification content to storage, uses no network, and does no periodic work. The separate tagged Muse snapshot still uses its own cache.
+
+The bundled model is a small three-class multinomial logistic regression on English words and word pairs, with conservative thresholds, local overrides and a fallback to Summary. Regenerate the weights with `python3 muse-preview/tools/train_attention.py`. The 178 examples are synthetic. The model can miss urgent items or promote noise, especially outside English. It is not a safety system. The digest selects original text using local sentence ranking. No Mac, hosted model, Tailscale connection or AICore download is needed.
+
+## Essentials
 
 On Android 15 or newer, hold the clock and open **Notifications**. Enable Muse updates, Do Not Disturb access and review alerts, then choose **Turn on Essentials**. The app creates its own priority mode. Calls from anyone, alarms, media playback and existing Android priority channels are allowed. Review the phone’s Do Not Disturb exceptions separately. Emergency and system alerts follow device rules. Other modes may impose additional restrictions.
 
-Android hides interrupted notifications from the shade, lock screen, pop-ups, badges and status bar. Choose **Turn off Essentials** to reveal still-active notifications. Apps can withdraw or expire their own alerts. Eclipse keeps no notification archive and never cancels another app’s notification. Samsung can remove the mode during package replacement. Eclipse checks once after an upgrade to restore a missing opted-in rule. Check the switch after updating.
+Android hides filtered notifications from the shade, lock screen, pop-ups, badges and status bar. Choose **Turn off Essentials** to reveal still-active notifications. Apps can withdraw or expire their own alerts. Eclipse keeps no notification archive and never cancels another app’s notification. Samsung can remove the mode during package replacement. Eclipse checks once after an upgrade to restore a missing opted-in rule. Check the switch after updating.
 
-While Essentials is active, the personal Muse app’s **Needs your action** channel can generate a single generic **Review in Muse** alert through Eclipse. It opens a Muse-provided activity or the app. The channel is a routing hint. Delivery and the presence of an actual approval are up to Muse. Suggestions, chats and routine task updates do not generate this alert. Eclipse does not send other apps’ notification data to Muse. It cannot prioritize events that only exist on the phone.
+While Essentials is active, the personal Muse app’s **Needs your action** channel can generate a single generic **Review in Muse** alert through Eclipse. It opens a Muse-provided activity or the app. The channel is a routing hint. Delivery and the presence of an actual approval are up to Muse. Suggestions, chats and routine task updates do not generate this alert. Eclipse does not send other apps’ notification data to Muse. The separate on-device filter above can prioritize phone-only notifications.
 
 ## Local Muse updates
 

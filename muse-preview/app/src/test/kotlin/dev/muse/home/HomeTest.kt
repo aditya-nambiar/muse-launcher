@@ -274,4 +274,31 @@ class HomeTest {
         assertEquals(5,Settings(activity).apply { load(emptyList()) }.dock.size)
         controller.pause().stop().destroy()
     }
+
+    @Test fun notificationDigestIsFiniteAndDoesNotDismissOriginals() = with(panel()) {
+        val routing = MessageTriage(host) { 3 }
+        MessageTriage.current = routing
+        host.triagePrefs.edit().putBoolean("enabled",true).commit()
+        try {
+            repeat(5) {
+                routing.queue.put(MessagePreview("k$it","app$it","Chat","Friend $it",
+                    "Meet for dinner at 6?",it.toLong(),direct=true), Attention.SUMMARY)
+            }
+            home()
+            render("catch-up-home")
+            assertEquals(3,displayedPicks.size)
+            tap("Chat  ·  Friend 4")
+            render("catch-up-detail")
+            assertEquals(3,tree().filterIsInstance<TextView>().count { it.text=="Open app" })
+            assertTrue(inboxOpen)
+            routing.defer(routing.queue.visible.first())
+            messageInbox()
+            assertEquals(4,routing.queue.visible.size)
+            assertNotNull(routing.queue["k4"])
+            assertTrue(back())
+            assertFalse(inboxOpen)
+        } finally {
+            MessageTriage.current = null
+        }
+    }
 }

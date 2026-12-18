@@ -128,6 +128,8 @@ fun HomePanel.home() {
     c.put(View(host),h=if (compact == null || update != null) 0 else 32,weight=1f)
     if (update != null) c.put(updateCard(update))
     else if (compact != null) c.put(dashboardCard(compact))
+    val picks = highlights()
+    if (picks.isNotEmpty()) c.put(digestCard(picks),top=8)
     val header = row()
     header.flex(caption("Spaces").apply { setOnClickListener { spacesEditor() } },48)
     header.put(sectionLink("All spaces",::openAllSpaces),105,48)
@@ -213,4 +215,5 @@ fun HomePanel.home() {
     c.put(controls,top=if (update == null) 20 else 12)
     c.gap(10)
     show(scroll(c))
+    displayedPicks = picks
 }
