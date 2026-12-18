@@ -1,6 +1,11 @@
 package de.mm20.launcher2.ui.settings.main
 
+import android.content.Intent
+import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import de.mm20.launcher2.ui.launcher.EDIT_ECLIPSE_HOME
+import de.mm20.launcher2.ui.launcher.LauncherActivity
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
 import de.mm20.launcher2.ui.R
@@ -27,11 +32,23 @@ data object MainRoute: NavKey
 @Composable
 fun MainSettingsScreen() {
     val backStack = LocalBackStack.current
+    val context = LocalContext.current
     PreferenceScreen(
         title = stringResource(R.string.settings),
     ) {
         item {
             PreferenceCategory {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    Preference(
+                        icon = R.drawable.home_24px,
+                        title = "Edit Eclipse Home",
+                        summary = "Muse Feed, Home widget, favorites and notifications",
+                        onClick = {
+                            context.startActivity(Intent(context, LauncherActivity::class.java)
+                                .setAction(EDIT_ECLIPSE_HOME))
+                        }
+                    )
+                }
                 Preference(
                     icon = R.drawable.palette_24px,
                     title = stringResource(id = R.string.preference_screen_appearance),

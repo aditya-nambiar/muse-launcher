@@ -63,7 +63,7 @@ internal fun HomePanel.dashboardCard(target: String) = row().apply {
     setOnClickListener {
         val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
         if (app == null || pinnedSpaces().none { it.id == target }) {
-            notice("Choose a dashboard shortcut in Briefing widget")
+            notice("Choose a dashboard shortcut in Home widget")
             briefingSetup()
         } else open(app,target)
     }

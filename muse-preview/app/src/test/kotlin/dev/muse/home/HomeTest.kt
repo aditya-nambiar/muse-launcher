@@ -136,8 +136,10 @@ class HomeTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(4,prefs.groups.size)
         assertTrue(back())
-        tap("Briefing widget")
+        tap("Home widget")
         assertTrue(tree().filterIsInstance<TextView>().any { it.text.startsWith("No Muse widgets") })
+        assertTrue(back())
+        assertEquals("Edit home",label("Edit home").text.toString())
         assertTrue(back())
         assertEquals("Set up Muse",label("Set up Muse").text.toString())
     }
@@ -159,6 +161,47 @@ class HomeTest {
         send(android.view.MotionEvent.ACTION_DOWN,origin)
         send(android.view.MotionEvent.ACTION_UP,origin-100)
         assertEquals("Search apps",input().hint)
+    }
+
+    @Test fun widgetOffPersistsWithoutPromotingPinsOrLosingAskBar() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",Activity.MODE_PRIVATE)
+        store.edit().putInt("briefingWidget",12).putInt("askBarId",13)
+            .putString("widgetPins","""[{"id":5,"name":"Health"},{"id":7,"name":"Mind"}]""")
+            .putInt("selectedSpace",7).apply()
+        openLauncher(true)
+        tap("Home widget")
+        tap("Remove Muse Space widget")
+        assertFalse(briefing.hasWidget())
+        assertTrue(briefing.isOff)
+        assertEquals("Off",briefing.homeLabel)
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Choose briefing widget" })
+        val restored = HomePanel(host)
+        restored.prefs.load(emptyList())
+        restored.home()
+        assertTrue(restored.briefing.isOff)
+        assertEquals(13,restored.briefing.askId)
+        assertEquals(listOf(5,7),restored.briefing.pinned.map { it.id })
+        restored.edit()
+        restored.tap("Home widget")
+        restored.tap("Favorite Space preview")
+        assertEquals(7,restored.briefing.selected)
+        assertEquals("Mind",restored.briefing.homeLabel)
+    }
+
+    @Test fun turningOffDashboardKeepsFilterAndFavorites() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",Activity.MODE_PRIVATE)
+        store.edit().putString("widgetPins","""[{"id":5,"name":"Health"}]""").apply()
+        host.triagePrefs.edit().putBoolean("jev",true).apply()
+        briefing.dashboardTarget = "aura_space_demo"
+        briefingSetup()
+        tap("Turn off Home widget")
+        assertNull(briefing.dashboardTarget)
+        assertFalse(briefing.hasWidget())
+        assertTrue(host.triagePrefs.getBoolean("jev",false))
+        assertEquals(5,briefing.pinned.single().id)
+        briefing.dashboardTarget = "aura_space_demo"
+        assertFalse(briefing.isOff)
+        assertEquals("Briefing & requests",briefing.homeLabel)
     }
 
     @Test fun widgetTabsRememberSelectionAndLeaveOtherPinsIntact() = with(panel()) {

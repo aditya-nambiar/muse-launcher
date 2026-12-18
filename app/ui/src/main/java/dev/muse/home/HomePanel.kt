@@ -92,6 +92,13 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     var apps = listOf<AppEntry>()
     private var returnTo: (() -> Unit)? = null
     private var catalog: Catalog? = null
+    private var editAfterLoad = false
+    internal fun openLauncher(editHome: Boolean) {
+        editAfterLoad = editHome && !prefs.loaded
+        if (!prefs.loaded) return
+        home()
+        if (editHome) edit()
+    }
     var navInset = 0
     private var imeInset = 0
     private fun applyBottomInset() {
@@ -133,7 +140,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
             apps = entries
             prefs.load(entries)
             val refresh = onRefresh
-            if (returnTo == null) home() else refresh?.invoke()
+            if (returnTo == null) openLauncher(editAfterLoad) else refresh?.invoke()
         }.also { it.start() }
     }
 

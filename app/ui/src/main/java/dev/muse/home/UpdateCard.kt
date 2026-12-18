@@ -165,7 +165,7 @@ internal fun HomePanel.updateSettings() {
         },top=10)
         c.put(button("View latest update",false,::updateDetails),top=10)
     }
-    c.put(button("Briefing widget",false,::briefingSetup),top=10)
+    c.put(button("Home widget",false,::briefingSetup),top=10)
     c.put(button("Done",false,::home),top=10)
     updateScreen = ::updateSettings
 }

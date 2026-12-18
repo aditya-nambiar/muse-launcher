@@ -135,9 +135,6 @@ fun HomePanel.home() {
         badge.setOnClickListener { openMuse() }
         c.put(badge,h=48)
         if (widget != null) c.put(widget,h=briefing.height)
-        else if (briefing.available(SPACE) || briefing.available(FEED) || briefing.hasWidget()) {
-            c.put(button("Choose briefing widget") { briefingSetup() },top=8)
-        }
     }
 
     // Spend extra height above the dashboard. Keep the entire action area in thumb reach.

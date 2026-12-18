@@ -18,6 +18,7 @@ import org.json.JSONObject
 // Independent of Kvaesitso's widget screen. Never adopt IDs owned by a different host.
 private const val HOST_ID = 0x4D5553
 private const val WIDGET = "briefingWidget"
+private const val WIDGET_OFF = "homeWidgetOff"
 internal const val SPACE = "SpaceWidgetReceiver"
 internal const val ASK = "AskBarWidgetReceiver"
 private const val ASK_ID = "askBarId"
@@ -38,6 +39,7 @@ private fun Context.pins(): List<WidgetPin> {
     }
 }
 private fun Context.widgetId(): Int {
+    if (widgetPrefs().getBoolean(WIDGET_OFF,false)) return 0
     val selected = widgetPrefs().getInt(SELECTED,0)
     val pins = pins()
     return primaryId().takeIf { it != 0 } ?: pins.find { it.id == selected }?.id
@@ -87,7 +89,7 @@ internal class Briefing(private val panel: HomePanel) {
     var dashboardTarget: String?
         get() = activity.widgetPrefs().getString("dashboardTarget",null)
         set(value) {
-            activity.widgetPrefs().edit().putString("dashboardTarget",value).apply()
+            activity.widgetPrefs().edit().putString("dashboardTarget",value).remove(WIDGET_OFF).apply()
             panel.home()
         }
 
@@ -104,11 +106,20 @@ internal class Briefing(private val panel: HomePanel) {
     val selected get() = activity.widgetId()
     val primary get() = activity.primaryId()
     val hasPrimary get() = primary != 0
+    val isOff get() = activity.widgetPrefs().getBoolean(WIDGET_OFF,false)
+    val hasFeed get() = hasPrimary && manager.getAppWidgetInfo(primary)?.isMuse(FEED) == true
+    val homeLabel: String get() = when {
+        dashboardTarget != null -> "Briefing & requests"
+        isOff -> "Off"
+        hasFeed -> "Muse Feed"
+        hasPrimary -> "Muse Space"
+        else -> pinned.firstOrNull { it.id == selected }?.name ?: "Off"
+    }
     val canPinCurrent get() = hasPrimary &&
         manager.getAppWidgetInfo(activity.primaryId())?.isMuse(SPACE) == true
 
     fun select(id: Int) {
-        activity.widgetPrefs().edit().putInt(SELECTED,id).apply()
+        activity.widgetPrefs().edit().putInt(SELECTED,id).remove(WIDGET_OFF).apply()
         panel.home()
     }
 
@@ -183,11 +194,15 @@ internal class Briefing(private val panel: HomePanel) {
         }.getOrNull()
     }
 
-    fun remove() {
-        val id = activity.primaryId()
-        stop()
-        activity.widgetPrefs().edit().remove(WIDGET).apply()
-        if (id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
+    // Removing the primary must never promote a favorite to a full widget.
+    // The Ask Bar and pinned Space IDs belong to separate controls.
+    fun turnOff() {
+        val id = primary
+        activity.widgetPrefs().edit().remove(WIDGET).remove("dashboardTarget")
+            .putBoolean(WIDGET_OFF,true).apply()
+        if (id != 0 && id != askId && pinned.none { it.id == id } && id in widgets.appWidgetIds)
+            widgets.deleteAppWidgetId(id)
+        if (askId == 0) stop()
         panel.home()
     }
 
@@ -272,7 +287,7 @@ class BriefingSetupActivity : Activity() {
             return
         }
         val old = primaryId()
-        widgetPrefs().edit().putInt(WIDGET,id).remove(SELECTED).remove("dashboardTarget").apply()
+        widgetPrefs().edit().putInt(WIDGET,id).remove(WIDGET_OFF).remove(SELECTED).remove("dashboardTarget").apply()
         if (old != id && old in widgets.appWidgetIds) widgets.deleteAppWidgetId(old)
         finish()
     }

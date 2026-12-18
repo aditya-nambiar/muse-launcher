@@ -4,7 +4,13 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v11 · Attention filter
+## Eclipse v12 · Home widget
+
+Hold the Home clock or open **Edit Eclipse Home** at the top of launcher settings. **Home widget** shows the current selection. When Feed is active, tap **Remove Muse Feed** directly in the editor. This removes the widget from Eclipse and leaves the Feed in Muse untouched.
+
+With the Home widget **Off**, pinned Spaces remain shortcuts. A Space without a working shortcut opens its snapshot separately. To put a snapshot back on Home, select **Home widget → Favorite Space preview** or choose **Muse Space**. The Ask Bar, Muse updates and Catch up are independent of this setting.
+
+## Attention filter
 
 Hold the clock, open **Notifications**, turn on **Essentials**, then choose **Attention filter → Turn on filter**. The filter is opt-in. Turning it off keeps Essentials active. To see the original notifications that apps still have posted, turn off Essentials.
 
@@ -65,8 +71,8 @@ The feature depends on Muse posting a notification in its conversation or task u
 
 ## Review requests from Home
 
-1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Briefing widget**, then pick that Space under **Compact dashboard**. Tap **Briefing & requests** to open it. This shortcut takes no favorite slot and displays no live counts.
-2. To use a snapshot instead, hold **Briefing & requests** and choose **Restore full widget**. For a new widget, choose **Briefing widget → Muse Space** and select your dashboard.
+1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Home widget**, then pick that Space under **Compact dashboard**. Tap **Briefing & requests** to open it. This shortcut takes no favorite slot and displays no live counts.
+2. To use a snapshot instead, hold **Briefing & requests** and choose **Restore full widget**. For a new widget, choose **Home widget → Muse Space** and select your dashboard.
 3. Tap the snapshot on Home to open that dashboard inside Muse. Review and answer requests there. For consequential actions, use the actual approval card in Muse. The widget does not expose the separate Approvals tab.
 4. To use Muse's own input widget, hold the clock and choose **Use Muse Ask Bar**. The search icon beside it keeps app search available. **Remove Muse Ask Bar** restores the previous controls.
 
@@ -74,7 +80,7 @@ The feature depends on Muse posting a notification in its conversation or task u
 
 1. Open the signed Eclipse test APK on the phone using **My Files → Downloads**. If asked, allow installation for that source only, then revoke that permission after installing.
 2. Open **Muse Home · Eclipse**. You can try it before changing your default. The home screen works without enabling accessibility or notification access.
-3. Hold the clock to open **Edit home**. Pick favorites and groups, add Space links, or change the briefing widget.
+3. Hold the clock to open **Edit home**. Pick favorites and groups, add Space links, or change the Home widget.
 4. Tap **Set as Home**, select **Muse Home · Eclipse**, and confirm. Alternatively choose **Settings → Apps → Choose default apps → Home app → Muse Home · Eclipse**. To switch back, select **One UI Home** in the same menu.
 
 ## Controls
@@ -92,7 +98,7 @@ Hold the clock and choose **Favorite Spaces**. Use **Pin current Space** to keep
 
 For one-tap access, use **Add shortcut** inside the corresponding Muse Space while Eclipse is your default Home. Eclipse matches unambiguous titles from Muse's pinned shortcuts. Hold the Space label, choose the pin, then use **Open on tap** to set the destination explicitly or switch back to widget preview. Renaming a pin preserves its shortcut.
 
-Without a shortcut, tap the label to show a snapshot and tap the snapshot to open it in Muse. When a briefing widget is configured, previews open separately so the dashboard stays in place. Removing a favorite leaves the original Space in Muse intact.
+Without a shortcut, tap the label to show a snapshot and tap the snapshot to open it in Muse. When a separate Home widget is configured or the widget is explicitly off, previews open on their own screen. Removing a favorite leaves the original Space in Muse intact.
 
 ## Build the Kvaesitso fork
 

@@ -104,6 +104,7 @@ abstract class SharedLauncherActivity(
             startActivity(Intent(this, de.mm20.launcher2.ui.assistant.AssistantActivity::class.java))
         }
         musePanel = panel
+        panel.openLauncher(intent.action == EDIT_ECLIPSE_HOME)
         setContent {
             androidx.activity.compose.BackHandler { panel.back() }
             androidx.compose.ui.viewinterop.AndroidView(
@@ -500,7 +501,7 @@ abstract class SharedLauncherActivity(
     var isNewIntent = false
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        musePanel?.home()
+        musePanel?.openLauncher(intent.action == EDIT_ECLIPSE_HOME)
         isNewIntent = true
     }
 
@@ -528,3 +529,5 @@ abstract class SharedLauncherActivity(
         Assistant
     }
 }
+
+internal const val EDIT_ECLIPSE_HOME = "dev.muse.home.EDIT_HOME"

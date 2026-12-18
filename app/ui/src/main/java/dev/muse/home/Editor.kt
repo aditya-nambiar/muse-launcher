@@ -24,9 +24,15 @@ private fun HomePanel.option(parent: LinearLayout, icon: String, title: String, 
 
 fun HomePanel.edit() {
     val c = page("Edit home",::home)
+    c.put(caption("Home screen"))
+    option(c,"CalendarDays","Home widget",briefing.homeLabel,::briefingSetup)
+    if (briefing.hasFeed && briefing.dashboardTarget == null) {
+        option(c,"Minus","Remove Muse Feed","Keep favorite Spaces and the Ask Bar",briefing::turnOff)
+    }
     option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
     option(c,"Orbit","App groups","Choose names, icons and apps",::groupsEditor)
     option(c,"Star","Favorite Spaces","Pin up to five Spaces",::spacesEditor)
+    c.put(caption("Appearance"),top=18)
     option(c,"Palette","App icons",if (prefs.themedIcons) "Eclipse · Muted lavender" else "Original colours") {
         prefs.themedIcons = !prefs.themedIcons
         prefs.save()
@@ -37,6 +43,7 @@ fun HomePanel.edit() {
         prefs.save()
         edit()
     }
+    c.put(caption("Muse"),top=18)
     option(c,"AudioLines","Muse shortcuts",museApp()?.label ?: "Select the Muse app",::museSetup)
     if (briefing.askId != 0) option(c,"Mic","Remove Muse Ask Bar","Restore the search and Muse buttons") {
         briefing.removeAsk()
@@ -44,9 +51,9 @@ fun HomePanel.edit() {
         briefing.choose(ASK)
     }
     option(c,"Sparkles","Muse updates",if (host.hasUpdates()) "On · Stored on this phone" else "Off",::updateSettings)
+    c.put(caption("System"),top=18)
     if (android.os.Build.VERSION.SDK_INT >= 35) option(c,"Moon","Notifications",
         if (host.essentialsActive()) "Essentials · On" else "Essentials · Off",::essentials)
-    option(c,"CalendarDays","Briefing widget",if (briefing.dashboardTarget != null) "Compact · Briefing & requests" else "Dashboard shortcut or widget",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)
 }
@@ -93,34 +100,56 @@ fun HomePanel.museSetup() {
 }
 
 fun HomePanel.briefingSetup() {
-    val c = page("Briefing widget",::home)
+    val c = page("Home widget",::edit)
     val space = briefing.available(SPACE)
     val feed = briefing.available(FEED)
     val shortcuts = pinnedSpaces()
+    val compact = briefing.dashboardTarget
+    val current = briefing.homeLabel
+    c.put(caption("Current selection"))
+    c.put(text(current,21,ink,600),top=6)
+    if (briefing.hasWidget() || compact != null) {
+        val remove = when {
+            compact != null -> "Turn off Home widget"
+            briefing.hasFeed -> "Remove Muse Feed"
+            briefing.hasPrimary -> "Remove Muse Space widget"
+            else -> "Turn off Home widget"
+        }
+        c.put(button(remove,false,briefing::turnOff),top=12)
+    }
+    c.put(text("Favorite Spaces, the Ask Bar and notification highlights are separate.",14,muted),top=10)
+
+    if (space || feed || briefing.hasPrimary || briefing.pinned.isNotEmpty()) {
+        c.put(caption("Widgets"),top=22)
+        if (compact != null && briefing.hasPrimary) option(c,"LayoutGrid","Restore full widget",
+            if (briefing.hasFeed) "Muse Feed" else "Muse Space") { briefing.dashboardTarget = null }
+        if (feed && !briefing.hasFeed) option(c,"ListChecks","Muse Feed","Show scheduled posts on Home") {
+            briefing.choose(FEED)
+        }
+        if (space) option(c,"LayoutGrid",if (briefing.canPinCurrent) "Change Muse Space" else "Muse Space",
+            "Choose a snapshot in Muse") { briefing.choose(SPACE) }
+        if (!briefing.hasPrimary && briefing.pinned.isNotEmpty() && (briefing.isOff || compact != null)) {
+            option(c,"Star","Favorite Space preview","Use the selected favorite as the Home widget") {
+                briefing.dashboardTarget = null
+            }
+        }
+    }
     if (shortcuts.isNotEmpty()) {
-        c.put(caption("Compact dashboard"),top=4)
-        c.put(text("Choose the Space to open from Briefing & requests.",14,muted),top=8)
+        c.put(caption("Compact dashboard"),top=20)
+        c.put(text("Choose which Space opens from Briefing & requests.",14,muted),top=8)
         for (shortcut in shortcuts) {
             option(c,"Orbit",shortcut.longLabel?.toString() ?: shortcut.shortLabel.toString(),
-                if (briefing.dashboardTarget == shortcut.id) "Selected" else "") {
+                if (compact == shortcut.id) "Selected" else "") {
                 briefing.dashboardTarget = shortcut.id
             }
         }
     } else if (space) {
-        c.put(text("For a compact dashboard, use Add shortcut inside your Muse Space, then return here.",14,muted))
+        c.put(text("For a compact dashboard, use Add shortcut inside your Muse Space, then return here.",14,muted),top=16)
     }
-    if (briefing.dashboardTarget != null) option(c,"LayoutGrid",
-        if (briefing.hasPrimary) "Restore full widget" else "Remove compact dashboard") {
-        briefing.dashboardTarget = null
-    }
-    if (space || feed) c.put(caption("Full widget"),top=22)
-    if (space) option(c,"LayoutGrid","Muse Space","Choose your dashboard in Muse. Tap its snapshot on Home to open it.") { briefing.choose(SPACE) }
-    if (feed) option(c,"ListChecks","Muse Feed","Show scheduled posts from Muse.") { briefing.choose(FEED) }
     if (!space && !feed) {
-        c.put(text("No Muse widgets found. Install Muse in your personal profile, then return here.",16,muted))
+        c.put(text("No Muse widgets found. Install Muse in your personal profile, then return here.",16,muted),top=16)
         c.put(button("Muse shortcuts",false,::museSetup),top=16)
     }
-    if (briefing.hasPrimary) c.put(button("Remove widget") { briefing.remove() },top=20)
 }
 
 fun HomePanel.groupsEditor() {
