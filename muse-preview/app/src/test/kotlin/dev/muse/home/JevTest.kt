@@ -196,7 +196,11 @@ class JevTest {
             panel.home()
             assertEquals(1,panel.displayedCount)
             val button = panel.findViewsWithTextList("Pending 1 notification",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-            assertTrue(button.first().performClick())
+            val icon = button.single() as android.widget.ImageView
+            assertEquals(panel.dp(48),icon.layoutParams.width)
+            assertEquals(panel.dp(18),icon.layoutParams.width - icon.paddingLeft - icon.paddingRight)
+            assertTrue(panel.findViewsWithTextList("Pending",android.view.View.FIND_VIEWS_WITH_TEXT).isEmpty())
+            assertTrue(icon.performClick())
             assertTrue(panel.pendingOpen)
             assertEquals(1,panel.findViewsWithTextList(sample.body,android.view.View.FIND_VIEWS_WITH_TEXT).size)
             assertTrue(client.requests.isEmpty())
@@ -205,6 +209,7 @@ class JevTest {
             client.requests.first()(Attention.SUMMARY)
             panel.home()
             assertEquals(0,panel.displayedCount)
+            assertTrue(panel.findViewsWithTextList("Pending",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION).isEmpty())
         } finally { MessageTriage.current = null }
     }
 

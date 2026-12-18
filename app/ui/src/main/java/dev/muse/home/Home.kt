@@ -5,6 +5,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextClock
@@ -102,25 +103,19 @@ fun HomePanel.home() {
     time.put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
     time.setOnLongClickListener { edit(); true }
     val count = pendingMessages().size
-    val heading = row()
-    heading.flex(time)
+    // Overlay the indicator so the clock stays centred as the queue changes.
+    val heading = FrameLayout(host)
+    heading.addView(time,FrameLayout.LayoutParams(FILL,WRAP))
     if (count > 0) {
-        val pending = row().apply {
-            val noun = if (count == 1) "notification" else "notifications"
-            contentDescription = "Pending $count $noun"
-            background = box(0xd9191a28.toInt(),19)
-            pad(11,5)
-            minimumHeight = dp(48)
-            gravity = Gravity.CENTER_VERTICAL
-            addView(glyph("Clock",17,muted))
-            gap(8)
-            val label = column()
-            label.put(text("Pending $count",14,muted,550))
-            label.put(text(noun,12,muted))
-            put(label,WRAP)
-            setOnClickListener { if (!inboxOpen) messageInbox(true) }
+        val noun = if (count == 1) "notification" else "notifications"
+        val pending = iconButton("Clock","Pending $count $noun") {
+            if (!inboxOpen) messageInbox(true)
         }
-        heading.put(pending,WRAP)
+        val inset = dp(15)
+        pending.setPadding(inset,inset,inset,inset)
+        heading.addView(pending,FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END or Gravity.TOP).apply {
+            topMargin = dp(13)
+        })
     }
     c.put(heading,top=6)
     wasDefault = isHomeApp()
