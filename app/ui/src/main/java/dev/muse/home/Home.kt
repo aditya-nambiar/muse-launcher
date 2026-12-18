@@ -66,7 +66,8 @@ private fun HomePanel.collectionsHeader(): View {
         }
         true
     }
-    header.put(sectionLink("All apps") { drawer(false) },105,48)
+    header.put(sectionLink("Distracting apps",::distractionGroup),128,48)
+    header.put(sectionLink("All apps") { drawer(false) },83,48)
     return header
 }
 
@@ -94,13 +95,22 @@ private fun HomePanel.spaceTile(name: String, icon: String, active: Boolean, act
         setOnLongClickListener { spacesEditor(); true }
     }
 
+private fun HomePanel.clockFace() = column().apply {
+    put(clock("h:mm","HH:mm",62,225),h=74)
+    put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
+}
+
+// Draw immediately on process start. Loading profile apps can take several frames.
+internal fun HomePanel.startingHome() = column().apply {
+    pad(24)
+    put(clockFace(),top=6)
+}
+
 fun HomePanel.home() {
     if (!prefs.loaded) return
     val c = column()
     c.pad(24)
-    val time = column()
-    time.put(clock("h:mm","HH:mm",62,225),h=74)
-    time.put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
+    val time = clockFace()
     time.setOnLongClickListener { edit(); true }
     val count = pendingMessages().size
     // Keep the clock centred whether or not the pending shortcut is visible.
@@ -109,7 +119,9 @@ fun HomePanel.home() {
     fun clockSide(gravity: Int) = FrameLayout.LayoutParams(dp(48),dp(48),gravity or Gravity.TOP).apply {
         topMargin = dp(13)
     }
-    heading.addView(weatherShortcut(),clockSide(Gravity.START))
+    val update = homeSnapshot()
+    displayedWeather = host.temperature()
+    heading.addView(weatherShortcut(displayedWeather),clockSide(Gravity.START))
     if (count > 0) {
         val noun = if (count == 1) "notification" else "notifications"
         val pending = iconButton("Clock","Pending $count $noun") {
@@ -121,10 +133,9 @@ fun HomePanel.home() {
     }
     c.put(heading,top=6)
     wasDefault = isHomeApp()
-    val update = homeSnapshot()
     displayedSnapshot = update
     displayedDate = java.time.LocalDate.now()
-    trackExpiry(update)
+    trackExpiry(update,displayedWeather)
     c.gap(if (wasDefault && update == null) 24 else 8)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
     val compact = briefing.dashboardTarget

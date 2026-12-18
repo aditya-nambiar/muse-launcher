@@ -154,6 +154,7 @@ fun HomePanel.briefingSetup() {
 
 fun HomePanel.groupsEditor() {
     val c = page("App groups",::edit)
+    option(c,"Lock","Distracting apps","Math required to save changes") { editDistractions(::groupsEditor) }
     prefs.groups.forEachIndexed { i,g ->
         option(c,g.icon,g.name,g.ids.size.toString() + " apps") { groupEditor(i) }
     }

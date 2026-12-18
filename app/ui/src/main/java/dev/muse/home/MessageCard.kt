@@ -120,7 +120,9 @@ internal fun HomePanel.messageInbox(pending: Boolean = false) {
         },55,48)
         targets[m.key]?.let { target ->
             controls.gap(8)
-            controls.flex(button("Open",true) { openMessage(item,target) }.apply { contentDescription = "Open notification" })
+            controls.flex(button("Open",true) {
+                if (host.hasWindowFocus()) host.guardLaunch(m.pkg,m.app) { post { openMessage(item,target) } }
+            }.apply { contentDescription = "Open notification" })
         }
         card.put(controls,top=8)
         list.put(card,top=8)

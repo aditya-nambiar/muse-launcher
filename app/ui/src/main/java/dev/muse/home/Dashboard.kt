@@ -18,10 +18,5 @@ internal fun HomePanel.openAllSpaces() {
         spacesEditor()
         return
     }
-    try {
-        host.startActivity(library)
-    } catch (_: RuntimeException) {
-        notice("Open Library in Muse to see all Spaces")
-        openMuse()
-    }
+    launchMuse(library)
 }

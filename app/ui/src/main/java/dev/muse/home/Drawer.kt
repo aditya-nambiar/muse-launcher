@@ -33,7 +33,9 @@ fun EditText.watch(action: (String) -> Unit) {
 
 fun HomePanel.appList(
     page: LinearLayout, query: EditText, items: () -> List<AppEntry>,
-    checked: (() -> List<String>)? = null, click: (AppEntry) -> Unit
+    checked: (() -> List<String>)? = null,
+    selectedPackage: ((String) -> Boolean)? = null,
+    click: (AppEntry) -> Unit
 ): FrameLayout {
     val frame = FrameLayout(host)
     val list = ListView(host)
@@ -61,7 +63,11 @@ fun HomePanel.appList(
             cell.addView(appIcon(app,36),0)
             (cell.getChildAt(2) as TextView).text = app.label
             val rank = checked?.invoke()?.indexOf(app.id) ?: -1
-            (cell.getChildAt(3) as TextView).text = if (rank >= 0) "✓  " + (rank + 1) else ""
+            (cell.getChildAt(3) as TextView).text = when {
+                selectedPackage?.invoke(app.pkg) == true -> "✓"
+                rank >= 0 -> "✓  " + (rank + 1)
+                else -> ""
+            }
             return cell
         }
     }

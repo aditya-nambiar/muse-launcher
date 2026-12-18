@@ -26,6 +26,25 @@ internal fun Context.snapshot(now: Long = System.currentTimeMillis()): MuseSnaps
     return value
 }
 
+internal const val TEMPERATURE_LIFE = 2 * 60 * 60 * 1000L
+internal data class Temperature(val degrees: Int, val expires: Long)
+
+internal fun Context.temperature(now: Long = System.currentTimeMillis()): Temperature? {
+    val value = updates()
+    val expires = value.getLong("weatherUntil",0)
+    if (expires <= now || expires > now + TEMPERATURE_LIFE + 300_000) return null
+    return Temperature(value.getInt("fahrenheit",0),expires)
+}
+
+// A long action may leave no room for weather. Never refresh the age of an old reading.
+private fun Context.saveUpdate(raw: String, item: MuseSnapshot, now: Long, manual: Boolean) {
+    val weather = item.degreesF?.let { Temperature(it,item.version + TEMPERATURE_LIFE) } ?: temperature(now)
+    val editor = updates().edit().clear().putString(UPDATE_KEY,raw).putBoolean("manual",manual)
+    if (weather != null && weather.expires > now)
+        editor.putInt("fahrenheit",weather.degrees).putLong("weatherUntil",weather.expires)
+    editor.apply()
+}
+
 internal fun Context.ingest(messages: Sequence<String>, now: Long): MuseSnapshot? {
     val before = snapshot(now)
     var best = before
@@ -37,7 +56,7 @@ internal fun Context.ingest(messages: Sequence<String>, now: Long): MuseSnapshot
             save = if (candidate.incomplete) raw.take(16) else raw
         }
     }
-    if (save != null) updates().edit().clear().putString(UPDATE_KEY,save).apply()
+    if (save != null && best != null) saveUpdate(save,best,now,false)
     return best
 }
 
@@ -47,7 +66,7 @@ internal fun Context.importBriefing(input: String, now: Long): Boolean {
     val raw = input.trim()
     val item = MuseSnapshot.parse(raw,now) ?: return false
     if (item.incomplete || !snapshot(now).accepts(item)) return false
-    updates().edit().clear().putString(UPDATE_KEY,raw).putBoolean("manual",true).apply()
+    saveUpdate(raw,item,now,true)
     return true
 }
 

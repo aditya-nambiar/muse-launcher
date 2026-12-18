@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -105,13 +106,10 @@ abstract class SharedLauncherActivity(
         }
         musePanel = panel
         panel.openLauncher(intent.action == EDIT_ECLIPSE_HOME)
-        setContent {
-            androidx.activity.compose.BackHandler { panel.back() }
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = { panel },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        // This screen is entirely native Views. Let the window measure replacements
+        // directly, including those made during onNewIntent and focus restoration.
+        setContentView(panel)
+        onBackPressedDispatcher.addCallback(this) { panel.back() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

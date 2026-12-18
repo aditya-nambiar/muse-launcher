@@ -47,7 +47,15 @@ Android hides filtered notifications from the shade, lock screen, pop-ups, badge
 
 While Essentials is active, the personal Muse app’s **Needs your action** channel can generate a single generic **Review in Muse** alert through Eclipse. It opens a Muse-provided activity or the app. The channel is a routing hint. Delivery and the presence of an actual approval are up to Muse. Suggestions, chats and routine task updates do not generate this alert. Eclipse does not send other apps’ notification data to Muse. The separate attention filter above can prioritize phone-only notifications.
 
-The sun and cloud beside the clock open Samsung Weather or, if unavailable, the Android weather app. This static shortcut makes no location or forecast requests.
+## Distracting apps
+
+Tap **Distracting apps** next to **All apps**. X, Chrome and YouTube start selected. A launch requires two fresh arithmetic answers. Cancelling gives no unlock, and there is no grace period. Choose **Edit distracting apps**, change the selection and tap **Save changes**. All three multi-step questions must be solved before the new selection is saved. The same editor is under **Edit home → App groups**.
+
+The list uses package names, so aliases and work copies share the same rule. Regular collections and favorites are independent. The challenge applies to Eclipse app launches. Android Recents, other apps, external links, system notifications and third-party widget actions can start apps outside Eclipse. No accessibility service or device monitoring is used.
+
+## Weather
+
+The shortcut beside the clock opens Samsung Weather or the Android weather app. A fresh Fahrenheit reading appears beneath the icon even when the rest of the briefing is quiet. The last reading expires two hours after the briefing timestamp, including when later messages omit weather. Eclipse makes no forecast requests and does not check location for this feature.
 
 ## Local Muse updates
 
@@ -61,7 +69,7 @@ In **Muse updates**, check the latest timestamp, restore a hidden briefing or us
 
 Create a dedicated side chat such as **Muse Briefings**. Set it as the sole destination for the existing hourly task. Keep its Android notifications enabled for delivery. Eclipse checks the sender and channel, so moving the job requires no launcher reconfiguration. Example instructions follow.
 
-> Run on the hour from 6 AM through 11 PM daily in America/Los_Angeles. Leave midnight to 6 AM quiet. Publish one current, complete, plain ASCII line in this side chat with no surrounding commentary. Limit it to 90 characters total. Begin with E7, a space and the actual UTC generation minute in yyyyMMddHHmm. Add space-separated fields and finish with a space and END. Use verified work completed, calendar events or useful changes, even if no urgent action is required. BRIEFING is the headline and TODAY is the next event or time. Prioritize ALERT for urgent changes and DECISION for a still-open question ending in a question mark. Use a colon and space after each field label. For a verified open item visible in Muse Dash, use ACTION with the board, stable ID and recognizable title as described below. Keep unlinked information descriptive. Drop stale or handled items. If nothing is useful, use BRIEFING: Quiet. Do not invent facts or include sensitive or test data. No other actions.
+> Run on the hour from 6 AM through 11 PM daily in America/Los_Angeles. Leave midnight to 6 AM quiet. Publish one current, complete, plain ASCII line in this side chat with no surrounding commentary. Limit it to 90 characters total. Begin with E7, a space and the actual UTC generation minute in yyyyMMddHHmm. Optionally follow the timestamp with a space and F immediately followed by the current whole Fahrenheit temperature, such as F63 or F-4. Use a fresh observation from the configured city. Omit it when unavailable or when a priority item needs the space. Add space-separated fields and finish with a space and END. Use verified work completed, calendar events or useful changes, even if no urgent action is required. BRIEFING is the headline and TODAY is the next event or time. Prioritize ALERT for urgent changes and DECISION for a still-open question ending in a question mark. Use a colon and space after each field label. For a verified open item visible in Muse Dash, use ACTION with the board, stable ID and recognizable title as described below. Keep unlinked information descriptive. Drop stale or handled items. If nothing is useful, use BRIEFING: Quiet. Do not invent facts or include sensitive or test data. No other actions.
 
 The schedule runs in Muse. An hourly scheduler can run overnight with an explicit instruction to exit before reading data or publishing outside the window. Eclipse has no periodic briefing fetch. Each publication can create a Muse chat entry and a notification. The filter keeps normal Muse chat alerts quiet while Essentials is active. Only the latest snapshot is retained.
 

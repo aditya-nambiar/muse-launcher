@@ -192,4 +192,20 @@ class UpdateTest {
         assertEquals("Briefing or shortcut changed. Check the latest update.",
             org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
+
+    @Test fun quietTemperatureExpiresIndependentlyAndNeverReplacesAction() = with(activity) {
+        val cold = "E7 202612180010 F-4 BRIEFING: Quiet END"
+        val hot = "E7 202612180011 F75 ACTION: T/q1 Call shop END"
+        val quiet = ingest(sequenceOf(cold),now)!!
+        assertFalse(quiet.showOnHome(0,true,now))
+        assertEquals(-4,temperature(now)!!.degrees)
+        val action = ingest(sequenceOf(hot),now)!!
+        assertEquals("Call shop",action.decisions.single().body)
+        assertEquals(75,temperature(now)!!.degrees)
+        ingest(sequenceOf("E7 202612180012 BRIEFING: Quiet END"),now)
+        assertEquals(75,temperature(now)!!.degrees)
+        assertNull(temperature(action.version+TEMPERATURE_LIFE))
+        assertTrue(read("E7 202612180012 F60 BRIEFING: Quiet")!!.incomplete)
+        assertNull(read("E7 202612180012 F999 BRIEFING: Quiet END")!!.degreesF)
+    }
 }

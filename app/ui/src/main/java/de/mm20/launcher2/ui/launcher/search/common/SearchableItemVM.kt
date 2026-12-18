@@ -1,6 +1,8 @@
 package de.mm20.launcher2.ui.launcher.search.common
 
 import android.content.Context
+import dev.muse.home.distractingApps
+import dev.muse.home.mathChallenge
 import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -45,6 +47,18 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.time.Duration.Companion.minutes
+
+internal fun SavableSearchable.checkedLaunch(context: Context, start: () -> Boolean): Boolean {
+    val pkg = when (this) {
+        is Application -> componentName.packageName
+        is AppShortcut -> packageName ?: componentName?.packageName
+        else -> null
+    }
+    if (pkg == null || pkg !in context.distractingApps) return start()
+    val activity = context as? android.app.Activity ?: return false
+    activity.mathChallenge("Open $label") { if (!start()) Toast.makeText(context,"App unavailable",Toast.LENGTH_SHORT).show() }
+    return true
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchableItemVM : ListItemViewModel(), KoinComponent {
@@ -143,13 +157,12 @@ class SearchableItemVM : ListItemViewModel(), KoinComponent {
             ActivityOptionsCompat.makeBasic()
         }
         val bundle = options.toBundle()
-        if (searchable.launch(context, bundle)) {
-            reportUsage(searchable)
-            return true
-        } else if (searchable is Application || searchable is AppShortcut) {
-            favoritesService.reset(searchable)
+        return searchable.checkedLaunch(context) {
+            val launched = searchable.launch(context, bundle)
+            if (launched) reportUsage(searchable)
+            else if (searchable is Application || searchable is AppShortcut) favoritesService.reset(searchable)
+            launched
         }
-        return false
     }
 
     fun clearNotification(notification: Notification) {
@@ -173,8 +186,8 @@ class SearchableItemVM : ListItemViewModel(), KoinComponent {
     }
 
     fun launchChild(context: Context, child: SavableSearchable) {
-        if (child.launch(context, null)) {
-            reportUsage(child)
+        child.checkedLaunch(context) {
+            child.launch(context,null).also { if (it) reportUsage(child) }
         }
     }
 

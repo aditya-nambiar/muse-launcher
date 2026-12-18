@@ -31,6 +31,10 @@ internal fun HomePanel.museIntent(action: String, question: String? = null): Int
 }
 
 internal fun HomePanel.launchMuse(intent: Intent) {
+    host.guardLaunch(MUSE_PACKAGE,"Muse") { startMuse(intent) }
+}
+
+private fun HomePanel.startMuse(intent: Intent) {
     try {
         host.startActivity(intent)
         home()
@@ -86,6 +90,11 @@ internal fun HomePanel.spaceShortcuts(): Map<Int,String> {
 }
 
 internal fun HomePanel.launchSpacePin(pin: WidgetPin, shortcut: String?) {
+    if (shortcut != null) host.guardLaunch(MUSE_PACKAGE,"Muse") { showPin(pin,shortcut) }
+    else showPin(pin,null)
+}
+
+private fun HomePanel.showPin(pin: WidgetPin, shortcut: String?) {
     val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
     if (shortcut != null && app != null) {
         try {

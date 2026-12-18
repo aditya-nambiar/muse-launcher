@@ -42,6 +42,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         if (hasWindowFocus()) postDelayed(refreshChats,150)
     }
     internal var displayedSnapshot: MuseSnapshot? = null
+    internal var displayedWeather: Temperature? = null
     internal var displayedDate: java.time.LocalDate? = null
     internal var updateScreen: (() -> Unit)? = null
     internal fun visibleUpdate(): MuseSnapshot? {
@@ -56,7 +57,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     private val refreshUpdates = Runnable {
         if (!isAttachedToWindow || !prefs.loaded) return@Runnable
         if (returnTo == null) {
-            if (displayedSnapshot != homeSnapshot() || (displayedSnapshot != null && displayedDate != java.time.LocalDate.now())) home()
+            if (displayedSnapshot != homeSnapshot() || displayedWeather != host.temperature() ||
+                (displayedSnapshot != null && displayedDate != java.time.LocalDate.now())) home()
         } else updateScreen?.invoke()
     }
     private val updateListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
@@ -65,11 +67,12 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
             post(refreshUpdates)
         }
     }
-    internal fun trackExpiry(value: MuseSnapshot?) {
+    internal fun trackExpiry(value: MuseSnapshot?, weather: Temperature? = null) {
         removeCallbacks(refreshUpdates)
-        if (value == null) return
+        if (value == null && weather == null) return
         val now = System.currentTimeMillis()
-        val expiry = value.version + SNAPSHOT_LIFE
+        val expiry = minOf(value?.let { it.version + SNAPSHOT_LIFE } ?: Long.MAX_VALUE,
+            weather?.expires ?: Long.MAX_VALUE)
         val zone = java.time.ZoneId.systemDefault()
         val midnight = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             .plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -79,6 +82,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         if (!hasWindowFocus || !prefs.loaded) return
+        // A replaced page may still be unmeasured on the first frame after resume.
+        ensurePageLayout()
         MessageTriage.current?.processIfDue()
         if ((returnTo == null || inboxOpen) &&
             (chatsChanged || displayedPicks != highlights() || displayedCount != pendingMessages().size)) refreshChats.run()
@@ -126,6 +131,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         setBackgroundColor(bg)
         addView(wallpaper, LayoutParams(FILL, dp(285)))
         addView(content, LayoutParams(FILL,FILL))
+        content.addView(startingHome(), LayoutParams(FILL,FILL))
         setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             navInset = bars.bottom
@@ -154,6 +160,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onDetachedFromWindow() {
         if (MessageTriage.onChange === onChats) MessageTriage.onChange = null
         removeCallbacks(refreshChats)
+        removeCallbacks(repairLayout)
         host.updates().unregisterOnSharedPreferenceChangeListener(updateListener)
         removeCallbacks(refreshUpdates)
         briefing.stop()
@@ -182,8 +189,23 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         wallpaper.visibility = if (onBack == null) VISIBLE else GONE
         content.removeAllViews()
         content.addView(view, LayoutParams(FILL,FILL))
+        ensurePageLayout()
         applyBottomInset()
         requestApplyInsets()
+    }
+
+    private val repairLayout = Runnable {
+        val page = content.getChildAt(0) ?: return@Runnable
+        if (isAttachedToWindow && width > 0 && height > 0 && (page.width == 0 || page.height == 0)) {
+            page.forceLayout()
+            content.forceLayout()
+            requestLayout()
+        }
+    }
+
+    private fun ensurePageLayout() {
+        removeCallbacks(repairLayout)
+        postOnAnimation(repairLayout)
     }
 
     internal fun showInbox(sheet: View) {
@@ -198,6 +220,10 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
 
     fun open(app: AppEntry, voice: String = "") {
+        host.guardLaunch(app.pkg,app.label) { launchEntry(app,voice) }
+    }
+
+    private fun launchEntry(app: AppEntry, voice: String) {
         val service = catalog ?: return
         try {
             if (voice.isEmpty()) service.launch(app) else service.launchShortcut(app,voice)
@@ -212,8 +238,13 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
     fun openSpace(space: Space) {
         if (!validSpace(space.url)) return
-        try { host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(space.url)).addCategory(Intent.CATEGORY_BROWSABLE)) }
-        catch (_: RuntimeException) { notice("No app available to open this Space.") }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(space.url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val target = intent.resolveActivity(host.packageManager)?.packageName
+        val app = apps.firstOrNull { it.personal && it.pkg == target }
+        host.guardLaunch(target.orEmpty(),app?.label ?: space.name) {
+            try { host.startActivity(intent) }
+            catch (_: RuntimeException) { notice("No app available to open this Space.") }
+        }
     }
 
     fun column() = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }

@@ -16,13 +16,13 @@ internal data class BoardItem(val board: Board, val id: String)
 internal data class UpdateLine(val kind: Kind, val body: String, val item: BoardItem? = null)
 
 // One message is a complete snapshot. Never splice lines from separate deliveries.
-internal data class MuseSnapshot(val version: Long, val lines: List<UpdateLine>) {
+internal data class MuseSnapshot(val version: Long, val lines: List<UpdateLine>, val degreesF: Int? = null) {
     val incomplete get() = lines.isEmpty()
     val decisions get() = lines.filter { it.kind == Kind.DECISION || it.kind == Kind.ACTION }
     companion object {
         private val timestamp = DateTimeFormatter.ofPattern("uuuuMMddHHmm", Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT)
-        private val header = Regex("^E7 ([0-9]{12}) ")
+        private val header = Regex("^E7 ([0-9]{12}) (?:F(-?[0-9]{1,3}) )?")
         private val field = Regex("(?:^| )(BRIEFING|TODAY|DECISION|ALERT|COMPLETED|ACTION): ")
         private val action = Regex("""([DT])/([A-Za-z0-9_-]{1,32}) (.+)""")
         private val unsafe = Regex("""[\p{C}…]|\.\.\.""")
@@ -50,7 +50,8 @@ internal data class MuseSnapshot(val version: Long, val lines: List<UpdateLine>)
             }
             val items = lines.mapNotNull { it.item }
             if (items.distinct().size != items.size) return broken
-            return MuseSnapshot(version,lines)
+            val degrees = match.groupValues[2].toIntOrNull()?.takeIf { it in -130..140 }
+            return MuseSnapshot(version,lines,degrees)
         }
     }
 }

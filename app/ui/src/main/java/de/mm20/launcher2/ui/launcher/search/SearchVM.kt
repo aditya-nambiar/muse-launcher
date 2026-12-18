@@ -1,6 +1,7 @@
 package de.mm20.launcher2.ui.launcher.search
 
 import android.content.Context
+import de.mm20.launcher2.ui.launcher.search.common.checkedLaunch
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -144,8 +145,9 @@ class SearchVM : ViewModel(), KoinComponent {
     fun launchBestMatchOrAction(context: Context) {
         val bestMatch = bestMatch.value
         if (bestMatch is SavableSearchable) {
-            bestMatch.launch(context, null)
-            favoritesService.reportLaunch(bestMatch)
+            bestMatch.checkedLaunch(context) {
+                bestMatch.launch(context,null).also { if (it) favoritesService.reportLaunch(bestMatch) }
+            }
             return
         } else if (bestMatch is SearchAction) {
             bestMatch.start(context)

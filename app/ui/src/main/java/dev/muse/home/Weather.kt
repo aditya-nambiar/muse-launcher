@@ -8,8 +8,15 @@ import android.graphics.Path
 import android.view.View
 import android.widget.Button
 
-// A shortcut, not a condition report. No location access, timers or weather requests.
-internal fun HomePanel.weatherShortcut() = object : View(host) {
+// Only draw temperatures from a fresh Muse delivery. Samsung Weather owns the full forecast.
+internal fun HomePanel.weatherShortcut(weather: Temperature? = null) = object : View(host) {
+    private val degrees = weather?.let { "${it.degrees}°" }
+    private val number = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink
+        textAlign = Paint.Align.CENTER
+        textSize = dp(15).toFloat()
+        typeface = font
+    }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -24,13 +31,15 @@ internal fun HomePanel.weatherShortcut() = object : View(host) {
         close()
     }
     init {
-        contentDescription = "Open weather forecast"
+        contentDescription = if (weather == null) "Open weather forecast"
+            else "${weather.degrees} degrees Fahrenheit, open weather forecast"
         setOnClickListener { openWeather() }
     }
     override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
     override fun onDraw(canvas: Canvas) {
         canvas.save()
-        canvas.translate(width / 2f, height / 2f)
+        if (degrees != null) canvas.drawText(degrees,width/2f,height/2f+dp(19),number)
+        canvas.translate(width / 2f, height / 2f - if (degrees == null) 0f else dp(9).toFloat())
         val scale = dp(23) / 24f
         canvas.scale(scale,scale)
         canvas.translate(-12f,-12f)
