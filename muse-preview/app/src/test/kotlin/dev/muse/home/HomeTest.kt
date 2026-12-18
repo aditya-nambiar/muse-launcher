@@ -1,6 +1,7 @@
 package dev.muse.home
 
 import android.app.Activity
+import android.app.role.RoleManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -74,6 +75,8 @@ class HomeTest {
     }
 
     @Test fun quietWeatherYieldsToBriefingsAndRequestsWithoutDuplicateTargets() = with(panel()) {
+        org.robolectric.shadows.ShadowRoleManager.addRoleHolder(
+            RoleManager.ROLE_HOME,host.packageName,android.os.Process.myUserHandle())
         val manager = host.getSystemService(android.app.NotificationManager::class.java)!!
         org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(
             android.content.ComponentName(host,MuseUpdates::class.java),true)
@@ -90,6 +93,15 @@ class HomeTest {
             it.contentDescription?.contains("forecast",ignoreCase=true) == true }
         deliver(4,"F63 BRIEFING: Quiet")
         render("quiet-weather")
+        fun bounds(view: View) = android.graphics.Rect(0,0,view.width,view.height).also {
+            offsetDescendantRectToMyCoords(view,it)
+        }
+        val date = tree().filterIsInstance<android.widget.TextClock>().last()
+        val card = bounds(weatherTarget())
+        val above = card.top - bounds(date).bottom
+        val below = bounds(label("SPACES")).top - card.bottom
+        assertTrue("Weather needs room on both sides",minOf(above,below) >= dp(12))
+        assertTrue("Uneven weather gaps: $above vs $below",kotlin.math.abs(above-below) <= 1)
         assertNotNull(label("63°F"))
         assertTrue(weatherTarget().contentDescription.startsWith("Weather,"))
         assertTrue(weatherTarget().performClick())

@@ -139,7 +139,8 @@ fun HomePanel.home() {
     displayedSnapshot = update
     displayedDate = java.time.LocalDate.now()
     trackExpiry(update,displayedWeather)
-    c.gap(if (wasDefault && update == null) 24 else 8)
+    if (!wasDefault || update != null) c.gap(8)
+    else if (expandedWeather == null) c.gap(24)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
     val widget = briefing.view()
     if (compact == null && update == null) {
@@ -153,10 +154,15 @@ fun HomePanel.home() {
         if (widget != null) c.put(widget,h=briefing.height)
     }
 
-    // Spend extra height above the dashboard. Keep the entire action area in thumb reach.
-    c.put(View(host),h=0,weight=1f)
-    if (update != null) c.put(updateCard(update,compact != null))
-    else if (expandedWeather != null) c.put(weatherCard(expandedWeather))
+    // Split the free space around quiet weather without moving the controls below it.
+    if (expandedWeather != null) {
+        c.put(View(host),h=12,weight=1f)
+        c.put(weatherCard(expandedWeather))
+        c.put(View(host),h=12,weight=1f)
+    } else {
+        c.put(View(host),h=0,weight=1f)
+        if (update != null) c.put(updateCard(update,compact != null))
+    }
     val picks = highlights()
     if (picks.isNotEmpty()) c.put(digestCard(picks),top=8)
     val header = row()
