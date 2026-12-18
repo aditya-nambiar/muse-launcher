@@ -73,6 +73,43 @@ class HomeTest {
         assertNull(activity.nextStartedActivity)
     }
 
+    @Test fun quietWeatherYieldsToBriefingsAndRequestsWithoutDuplicateTargets() = with(panel()) {
+        val manager = host.getSystemService(android.app.NotificationManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(
+            android.content.ComponentName(host,MuseUpdates::class.java),true)
+        briefing.dashboardTarget = "aura_space_my-muse-dash"
+        val now = System.currentTimeMillis()
+        val format = java.time.format.DateTimeFormatter.ofPattern("uuuuMMddHHmm",java.util.Locale.ROOT)
+            .withZone(java.time.ZoneOffset.UTC)
+        fun deliver(minutesAgo: Int, body: String) {
+            val stamp = format.format(java.time.Instant.ofEpochMilli(now - minutesAgo*60_000L))
+            host.ingest(sequenceOf("E7 $stamp $body END"),now)
+            home()
+        }
+        fun weatherTarget() = tree().single { it.isClickable &&
+            it.contentDescription?.contains("forecast",ignoreCase=true) == true }
+        deliver(4,"F63 BRIEFING: Quiet")
+        render("quiet-weather")
+        assertNotNull(label("63°F"))
+        assertTrue(weatherTarget().contentDescription.startsWith("Weather,"))
+        assertTrue(weatherTarget().performClick())
+        assertEquals("com.sec.android.daemonapp",org.robolectric.Shadows.shadowOf(host).nextStartedActivity.`package`)
+        deliver(3,"F64 BRIEFING: Inbox sorted")
+        render("briefing-weather")
+        assertNotNull(label("Inbox sorted"))
+        assertTrue(weatherTarget().contentDescription.startsWith("64 degrees"))
+        assertEquals(dp(48),weatherTarget().width)
+        deliver(2,"ACTION: D/q3 Review quote")
+        assertNotNull(label("Review quote"))
+        assertTrue(weatherTarget().contentDescription.startsWith("64 degrees"))
+        deliver(1,"BRIEFING: Quiet")
+        assertNotNull(label("64°F"))
+        host.updates().edit().putLong("weatherUntil",now-1).apply()
+        home()
+        assertEquals("Open weather forecast",weatherTarget().contentDescription)
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text=="64°F" })
+    }
+
     @Test fun mutedIconsAreDefaultAndOriginalsAreOptional() = with(panel()) {
         assertTrue(prefs.themedIcons)
         edit()

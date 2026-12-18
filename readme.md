@@ -49,13 +49,13 @@ While Essentials is active, the personal Muse app’s **Needs your action** chan
 
 ## Distracting apps
 
-Tap **Distracting apps** next to **All apps**. X, Chrome and YouTube start selected. A launch requires two fresh arithmetic answers. Cancelling gives no unlock, and there is no grace period. Choose **Edit distracting apps**, change the selection and tap **Save changes**. All three multi-step questions must be solved before the new selection is saved. The same editor is under **Edit home → App groups**.
+Tap **Distracting apps** next to **All apps**. X, Chrome and YouTube start selected. A launch requires two fresh questions combining addition and subtraction. Cancelling gives no unlock, and there is no grace period. Choose **Edit distracting apps**, change the selection and tap **Save changes**. Solve three questions with parentheses and two-digit multiplication to save the new selection. The same editor is under **Edit home → App groups**.
 
 The list uses package names, so aliases and work copies share the same rule. Regular collections and favorites are independent. The challenge applies to Eclipse app launches. Android Recents, other apps, external links, system notifications and third-party widget actions can start apps outside Eclipse. No accessibility service or device monitoring is used.
 
 ## Weather
 
-The shortcut beside the clock opens Samsung Weather or the Android weather app. A fresh Fahrenheit reading appears beneath the icon even when the rest of the briefing is quiet. The last reading expires two hours after the briefing timestamp, including when later messages omit weather. Eclipse makes no forecast requests and does not check location for this feature.
+The shortcut beside the clock opens Samsung Weather or the Android weather app. With a compact dashboard, a fresh temperature fills the briefing slot when Muse is quiet. When a briefing or request appears, the temperature moves to the top left beside the clock. Both views open the same forecast. The last reading expires two hours after the briefing timestamp, including when later messages omit weather. Eclipse makes no forecast requests and does not check location for this feature.
 
 ## Local Muse updates
 

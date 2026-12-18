@@ -33,8 +33,8 @@ class DistractionTest {
         assertEquals(hard,"×" in expr)
         val result = when {
             hard -> (numbers[0]+numbers[1])*numbers[2]-numbers[3]
-            "+" in expr -> numbers[0]+numbers[1]
-            else -> numbers[0]-numbers[1]
+            expr.indexOf('+') < expr.indexOf('−') -> numbers[0]+numbers[1]-numbers[2]
+            else -> numbers[0]-numbers[1]+numbers[2]
         }
         result.toString().forEach { tap(it.toString()) }
         tap("✓")
@@ -44,6 +44,13 @@ class DistractionTest {
             val round = MathRound(edit,Random(seed))
             assertEquals(if (edit) 3 else 2,round.total)
             repeat(round.total) {
+                val expr = round.current.expression
+                val operands = Regex("[0-9]+").findAll(expr).map { it.value.toInt() }.toList()
+                assertEquals(if (edit) 4 else 3,operands.size)
+                assertEquals(operands.size,operands.distinct().size)
+                assertTrue(round.current.answer in 1..9999)
+                if (edit) assertTrue(operands[2] in 12..15)
+                else assertTrue(expr.contains('+') && expr.contains('−'))
                 assertFalse(round.submit(""))
                 assertFalse(round.submit("0"))
                 assertEquals(it,round.solved)

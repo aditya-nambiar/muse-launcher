@@ -28,14 +28,16 @@ internal class MathRound(val editing: Boolean, private val random: Random = Rand
         private set
 
     private fun next(): Problem {
-        val a = random.nextInt(17,90)
-        val b = random.nextInt(11,50)
+        // Disjoint ranges prevent cancelling terms and keep every step positive.
+        val a = random.nextInt(71,99)
+        val b = random.nextInt(22,44)
+        val c = random.nextInt(54,70)
         if (editing) {
-            val factor = random.nextInt(4,10)
-            return Problem("($a + $b) × $factor − $b",(a + b) * factor - b)
+            val factor = random.nextInt(12,16)
+            return Problem("($a + $b) × $factor − $c",(a + b) * factor - c)
         }
-        return if (solved == 0) Problem("$a + $b",a+b)
-        else Problem("${a+b} − $b",a)
+        return if (solved == 0) Problem("$a + $b − $c",a + b - c)
+        else Problem("$a − $b + $c",a - b + c)
     }
 
     fun submit(input: String): Boolean {
@@ -70,7 +72,7 @@ internal fun Activity.mathChallenge(title: String, editing: Boolean = false, don
         setPadding(dp(18),dp(20),dp(18),dp(4))
     }
     val step = label("",14,accent)
-    val question = label("",25)
+    val question = label("",if (editing) 22 else 25)
     val answer = label("",23)
     val error = label("",14,accent)
     step.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
