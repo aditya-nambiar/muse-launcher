@@ -1,7 +1,5 @@
 package dev.muse.home
 
-import android.app.Activity
-import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -131,22 +129,15 @@ class MuseUpdates : NotificationListenerService() {
     }
     private fun read(sbn: StatusBarNotification) {
         if (sbn.packageName != MUSE_PACKAGE || sbn.user != Process.myUserHandle()) return
-        if (target?.key == sbn.key) target = null
         val n = sbn.notification
         val lines = runCatching { notificationLines(n).toList() }.getOrNull() ?: return
         if (lines.isEmpty()) return
-        val now = System.currentTimeMillis()
-        val best = ingest(lines.asSequence(),now) ?: return
-        val intent = n.contentIntent ?: return
-        if (!best.incomplete && intent.isActivity && intent.creatorPackage == MUSE_PACKAGE &&
-            intent.creatorUid == sbn.uid && lines.any { MuseSnapshot.parse(it,now) == best }) {
-            target = Target(sbn.key,best.version,intent)
-        }
+        // The chat notification belongs to the entire snapshot, never an individual action.
+        ingest(lines.asSequence(),System.currentTimeMillis())
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName != MUSE_PACKAGE) return chats.remove(sbn.key)
         if (requests.remove(sbn.key) != null) syncReview()
-        if (target?.key == sbn.key) target = null
     }
     override fun onListenerDisconnected() {
         disconnect()
@@ -161,12 +152,10 @@ class MuseUpdates : NotificationListenerService() {
             connected = null
             MessageTriage.current = null
             chats.clear()
-            target = null
             requests.clear()
             alerts.cancel(REVIEW_ID)
         }
     }
-    private data class Target(val key: String,val version: Long,val open: PendingIntent)
     companion object {
         private var connected: MuseUpdates? = null
         // User-initiated recovery only. Re-read live Muse entries without
@@ -199,28 +188,6 @@ class MuseUpdates : NotificationListenerService() {
         }
         internal fun modeChanged() { connected?.syncReview(); triageChanged() }
         internal fun triageChanged() { connected?.restoreChats() }
-        private var target: Target? = null
-        @Suppress("DEPRECATION")
-        internal fun review(activity: Activity, version: Long): Boolean {
-            if (!activity.hasWindowFocus() || activity.isFinishing) return false
-            val current = target?.takeIf { it.version == version } ?: return false
-            return try {
-                // Explicit user tap from a visible Home activity, only for Muse's own activity.
-                val options = if (Build.VERSION.SDK_INT >= 34) {
-                    val mode = if (Build.VERSION.SDK_INT >= 36)
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-                    else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
-                } else null
-                current.open.send(activity,0,null,null,null,null,options)
-                true
-            } catch (_: PendingIntent.CanceledException) {
-                target = null
-                false
-            } catch (_: SecurityException) {
-                false
-            }
-        }
     }
 }
 

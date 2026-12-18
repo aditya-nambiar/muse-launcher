@@ -141,4 +141,55 @@ class UpdateTest {
             assertFalse(importBriefing(next,now+SNAPSHOT_LIFE))
         }
     }
+
+    @Test fun boardItemsKeepTheirOwnSourceAndLaterIndex() {
+        val raw = "E7 202612180012 ACTION: D/ab-2 Check quote ACTION: T/394 Pay invoice END"
+        val update = read(raw)!!
+        val first = update.homeDecisions(0).first().value
+        assertEquals("Check quote",first.body)
+        assertEquals(BoardItem(Board.D,"ab-2"),first.item)
+        assertEquals(BoardItem(Board.T,"394"),update.homeDecisions(1).single().value.item)
+        assertFalse(update.needsAttention(3))
+        assertTrue(activity.importBriefing(raw,now))
+        assertEquals(update,activity.snapshot(now))
+        val card = HomePanel(activity).updateCard(update,true,now)
+        assertNotNull(card.find("Check quote"))
+        assertNotNull(card.find("Details"))
+        assertNull(card.find("Open Muse Dash"))
+        assertNull(card.find("Review in Muse"))
+        assertTrue(card.find("1 / 2")!!.performClick())
+        assertNotNull(card.find("Pay invoice"))
+    }
+
+    @Test fun noGuessingFromTextOrUnverifiedTargets() {
+        val selected = "aura_space_my-muse-dash"
+        val other = "aura_space_fitness"
+        val pinned = listOf(selected,other)
+        assertEquals(selected,boardShortcut(selected,pinned))
+        assertNull(boardShortcut(other,pinned))
+        assertNull(boardShortcut(selected,listOf(other)))
+        assertNull(boardShortcut(null,pinned))
+        val plain = read("E7 202612180012 TODAY: Cancel a subscription END")!!
+        assertNull(plain.lines.single().item)
+        assertFalse(plain.needsAttention(0))
+        for (invalid in listOf("D/ New","Z/x New","T/../x New","https://example.org Open",
+            "D/123", "D/1 A ACTION: D/1 B")) {
+            assertTrue(invalid,read("E7 202612180012 ACTION: $invalid END")!!.incomplete)
+        }
+    }
+
+    @Test fun cyclingSwitchesTabsAndExpiredActionCannotLaunch() {
+        val raw = "E7 202612180012 ACTION: D/13 Review quote ACTION: T/3 Call shop END"
+        val panel = HomePanel(activity)
+        panel.prefs.load(emptyList())
+        val card = panel.updateCard(read(raw)!!,true,now,"aura_space_my-muse-dash")
+        assertNotNull(card.find("Muse Dash  ›  Muse dashboard"))
+        assertTrue(card.find("1 / 2")!!.performClick())
+        assertNull(card.find("Muse Dash  ›  Muse dashboard"))
+        assertNotNull(card.find("Muse Dash  ›  Tasks"))
+        assertTrue(card.find("Open Muse Dash")!!.performClick())
+        assertNull(org.robolectric.Shadows.shadowOf(activity).nextStartedActivity)
+        assertEquals("Briefing or shortcut changed. Check the latest update.",
+            org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
 }

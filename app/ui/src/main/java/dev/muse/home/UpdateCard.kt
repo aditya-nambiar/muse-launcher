@@ -36,14 +36,31 @@ private fun HomePanel.stamp(value: MuseSnapshot): String {
     return if (value.sameDay(System.currentTimeMillis())) time else "Yesterday · $time"
 }
 
-private fun HomePanel.reviewUpdate(value: MuseSnapshot) {
-    if (host.hasUpdates() && !host.updates().getBoolean("manual",false) &&
-        host.snapshot() == value && MuseUpdates.review(host,value.version)) return
-    val app = apps.firstOrNull { it.personal && it.info.componentName.packageName == MUSE_PACKAGE }
-    if (app != null) open(app) else notice("Muse is unavailable")
-}
+// A selected dashboard can be any Space. Only route board items to the
+// configured Muse Dash shortcut, and resolve it again on tap in case it changed.
+internal fun boardShortcut(selected: String?, pinned: List<String>): String? =
+    selected?.takeIf { it in pinned && (it == "aura_space_muse-dash" ||
+        (it.startsWith("aura_space_") && it.endsWith("-muse-dash"))) }
 
-internal fun HomePanel.updateCard(value: MuseSnapshot, showBriefing: Boolean = false, now: Long = System.currentTimeMillis()): View {
+private fun HomePanel.boardTarget() = boardShortcut(briefing.dashboardTarget,pinnedSpaces().map { it.id })
+
+private fun HomePanel.boardButton(value: MuseSnapshot, item: BoardItem, target: String) =
+    button("Open Muse Dash",true) {
+        if (visibleUpdate() != value || value.lines.none { it.item == item } || boardTarget() != target) {
+            notice("Briefing or shortcut changed. Check the latest update.")
+            home()
+        } else {
+            openDashboard(target)
+            notice("Choose ${item.board.tab} in Muse Dash")
+        }
+    }
+
+internal fun HomePanel.updateCard(
+    value: MuseSnapshot,
+    showBriefing: Boolean = false,
+    now: Long = System.currentTimeMillis(),
+    dashboard: String? = if (value.lines.any { it.item != null }) boardTarget() else null
+): View {
     val hidden = host.updates().getInt("later",0)
     val pending = value.homeDecisions(hidden)
     val alert = value.urgent
@@ -111,6 +128,10 @@ internal fun HomePanel.updateCard(value: MuseSnapshot, showBriefing: Boolean = f
                 },54,44)
             } else title.minimumHeight = dp(36)
             card.put(title)
+            val item = current.value.item
+            if (item != null && dashboard != null) {
+                card.put(text("Muse Dash  ›  ${item.board.tab}",14,muted),top=2)
+            }
             val buttons = row()
             buttons.put(button("Later") {
                 if (host.snapshot() == value) {
@@ -120,7 +141,8 @@ internal fun HomePanel.updateCard(value: MuseSnapshot, showBriefing: Boolean = f
                 home()
             },88)
             buttons.gap(8)
-            buttons.flex(button("Review in Muse",true) { reviewUpdate(value) })
+            buttons.flex(if (item != null && dashboard != null) boardButton(value,item,dashboard)
+                else button("Details",true,::updateDetails))
             card.put(buttons,top=4)
         }
         card.gap(if (pending.isEmpty() && !value.incomplete) 11 else 6)
@@ -138,12 +160,22 @@ internal fun HomePanel.updateDetails() {
     val source = if (host.updates().getBoolean("manual",false)) "Pasted" else "Updated"
     c.put(caption("$source  ·  " + stamp(value)))
     if (value.incomplete) c.put(text("This update was cut short or unreadable. Open Muse for the full text."),top=16)
-    value.lines.forEach {
-        c.put(caption(it.kind.name),top=20)
-        c.put(text(it.body,18),top=5)
+    val target = if (value.lines.any { it.item != null }) boardTarget() else null
+    value.lines.forEach { line ->
+        c.put(caption(line.kind.name),top=20)
+        c.put(text(line.body,18),top=5)
+        line.item?.let { item ->
+            c.put(text("Muse Dash  ›  ${item.board.tab}  ·  Ref ${item.id}",14,muted),top=6)
+            if (target != null) c.put(boardButton(value,item,target),top=10)
+            else c.put(text("Select your pinned Muse Dash under Home widget to open this board.",14,muted),top=8)
+        }
     }
-    c.put(text("This snapshot can miss requests. Check Muse for the latest status and any approvals.",14,muted),top=20)
-    c.put(button("Open Muse",true) { reviewUpdate(value) },top=18)
+    if (target == null && value.lines.any { it.item != null })
+        c.put(button("Home widget",false,::briefingSetup),top=12)
+    if (!value.incomplete && value.lines.none { it.item != null || it.kind == Kind.DECISION })
+        c.put(text("Muse didn’t include a link with this update.",14,muted),top=20)
+    if (value.lines.any { it.kind == Kind.DECISION })
+        c.put(text("No link for this question. Ask Witcher in Muse chat. Approvals stay in Muse.",14,muted),top=20)
     if (host.updates().getInt("later",0) != 0) c.put(button("Show hidden decisions") {
         host.updates().edit().remove("later").apply()
         home()
@@ -152,7 +184,6 @@ internal fun HomePanel.updateDetails() {
         if (host.snapshot() == value) host.updates().edit().putBoolean("hidden",true).apply()
         home()
     },top=10)
-    briefing.dashboardTarget?.let { c.put(dashboardCard(it),top=14) }
     c.put(button("Update settings",false,::updateSettings),top=10)
 }
 
