@@ -135,13 +135,23 @@ class EssentialsUpdateReceiver : BroadcastReceiver() {
     }
 }
 
+// Use Android's live exception list. A private allowlist cannot unhide an
+// intercepted notification or reproduce the original actions and grouping.
+internal fun HomePanel.bypassApps() {
+    val dnd = Intent("android.settings.ZEN_MODE_SETTINGS")
+    runCatching { host.startActivity(dnd) }.onFailure {
+        runCatching { host.startActivity(Intent(AndroidSettings.ACTION_SETTINGS)) }
+            .onFailure { notice("Open Do Not Disturb in Android Settings") }
+    }
+}
+
 internal fun HomePanel.essentials() {
     val c = page("Notifications",::edit)
     val active = host.essentialsActive()
     c.put(caption(if (active) "Essentials  ·  On" else "Essentials  ·  Off"))
     c.put(text("Calls, alarms and Muse requests",20,ink,600),top=16)
-    c.put(text("Android hides other alerts across your phone. Emergency alerts and any apps you allow through Do Not Disturb can still interrupt. Turn this off to see notifications that are still active.",15,muted),top=10)
-    c.put(text("Eclipse groups Muse’s “Needs your action” notifications into one private alert. Open it to review in Muse. The optional local filter can also surface important items from other apps.",15,muted),top=14)
+    c.put(text("Calls, alarms, emergency alerts and allowed apps can interrupt. Turn off Essentials to see other active notifications.",15,muted),top=10)
+    c.put(text("Review Muse approvals in Muse. The on-device filter sorts other notifications into priority alerts, Catch up or hidden items.",15,muted),top=14)
     fun change(on: Boolean) {
         runCatching { host.setEssentials(on,host.componentName) }.onFailure {
             notice(if (on && !host.reviewAllowed()) "Check the Muse review exception in Do Not Disturb"
@@ -166,7 +176,13 @@ internal fun HomePanel.essentials() {
         !host.reviewAllowed() -> c.put(text("Muse review alerts are blocked. Check Do Not Disturb exceptions."),top=12)
     }
     c.put(button(if (host.triageEnabled()) "On-device filter · On" else "On-device filter · Off",false,::messageSettings),top=12)
-    c.put(button("Do Not Disturb settings") { settings(Intent("android.settings.ZEN_MODE_SETTINGS")) },top=10)
+    c.put(caption("Always visible"),top=22)
+    c.put(text("Allowed apps keep their original alerts and skip the filter. Muted chats stay muted.",15,muted),top=8)
+    c.put(button("Manage bypass apps",false,::bypassApps),top=12)
+    val guide = if (Build.MANUFACTURER.equals("samsung",true))
+        "Choose App notifications → Add apps in Do not disturb. Samsung shares this list across modes. Keep Eclipse selected for priority alerts."
+    else "Choose Apps in Do Not Disturb. Keep Eclipse allowed for priority alerts."
+    c.put(text(guide,14,muted),top=8)
     c.put(button("Done",false,::home),top=10)
     updateScreen = ::essentials
 }

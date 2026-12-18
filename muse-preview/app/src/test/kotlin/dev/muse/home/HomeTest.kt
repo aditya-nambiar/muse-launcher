@@ -349,4 +349,15 @@ class HomeTest {
             assertFalse(back())
         } finally { MessageTriage.current = null }
     }
+
+    @Test fun bypassUsesAndroidSettingsFromBothScreens() = with(panel()) {
+        essentials()
+        tap("Manage bypass apps")
+        assertEquals("android.settings.ZEN_MODE_SETTINGS",
+            org.robolectric.Shadows.shadowOf(host).nextStartedActivity.action)
+        messageSettings()
+        tap("Manage bypass apps")
+        assertEquals("android.settings.ZEN_MODE_SETTINGS",
+            org.robolectric.Shadows.shadowOf(host).nextStartedActivity.action)
+    }
 }

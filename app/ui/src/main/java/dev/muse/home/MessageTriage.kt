@@ -41,6 +41,11 @@ internal class ChatQueue {
         .sortedWith(compareBy<ChatItem> { it.attention }.thenByDescending { it.message.time })
     val urgent get() = items.values.lastOrNull { !it.deferred && it.attention == Attention.PASS }
     fun remove(key: String) = items.remove(key) != null
+    fun removeMatching(matches: (String) -> Boolean): Boolean {
+        val before = items.size
+        items.keys.removeAll { matches(it) }
+        return before != items.size
+    }
     fun clear() = items.clear()
     fun defer(item: ChatItem) {
         if (items[item.message.key] == item) items[item.message.key] = item.copy(deferred=true)
@@ -91,6 +96,9 @@ internal class MessageTriage(private val app: Context, private val blocked: (Str
     }
     fun remove(key: String) {
         if (queue.remove(key)) changed(true)
+    }
+    fun removeBypassed(matches: (String) -> Boolean) {
+        if (queue.removeMatching(matches)) changed(true)
     }
     fun defer(item: ChatItem) {
         queue.defer(item)

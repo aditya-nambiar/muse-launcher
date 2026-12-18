@@ -88,6 +88,15 @@ class MuseUpdates : NotificationListenerService() {
         if (requests.isNotEmpty()) syncReview()
         restoreChats()
     }
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        if (connected !== this || currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_PRIORITY) return
+        // Android re-ranks active items when the user edits allowed apps. Drop
+        // duplicates without re-reading notification bodies or sounding an alert.
+        val rank = Ranking()
+        chats.removeBypassed { key ->
+            rankingMap.getRanking(key,rank) && rank.matchesInterruptionFilter()
+        }
+    }
     override fun onListenerConnected() {
         super.onListenerConnected()
         val current = runCatching { activeNotifications }.getOrNull() ?: return

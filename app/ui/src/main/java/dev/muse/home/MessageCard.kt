@@ -143,6 +143,8 @@ internal fun HomePanel.messageSettings() {
         }
         messageSettings()
     },top=16)
+    c.put(button("Manage bypass apps",false,::bypassApps),top=12)
+    c.put(text("In Do Not Disturb, allow apps to keep their original notifications. They skip this filter.",14,muted),top=8)
     c.put(caption("Priority chats"),top=22)
     c.put(text("Comma-separated exact display names for direct messages. A name can be shared by several people.",14,muted),top=6)
     val input = field("Priority names",prefs.getStringSet("priority",emptySet()).orEmpty().joinToString(", "))

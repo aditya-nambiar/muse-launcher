@@ -16,6 +16,12 @@ The scope is personal-profile notifications intercepted by Essentials. The filte
 
 The bundled model is a small three-class multinomial logistic regression on English words and word pairs, with conservative thresholds, local overrides and a fallback to Summary. Regenerate the weights with `python3 muse-preview/tools/train_attention.py`. The 178 examples are synthetic. The model can miss urgent items or promote noise, especially outside English. It is not a safety system. The digest selects original text using local sentence ranking. No Mac, hosted model, Tailscale connection or AICore download is needed.
 
+## Apps that bypass the filter
+
+Hold the Home clock, then choose **Notifications → Manage bypass apps**. On Samsung, open **App notifications → Add apps**, select the apps you want and tap **Done**. Remove an app from the list to return future alerts to the filter. Keep Eclipse allowed for Muse reviews and priority alerts. Samsung shares these exceptions across Do Not Disturb modes.
+
+Android displays allowed notifications directly, preserving the original app’s channel and conversation settings. Muted chats and blocked notifications remain muted or blocked. Eclipse uses Android’s current interruption ranking and removes newly allowed items from Catch up. No app names are hardcoded.
+
 ## Essentials
 
 On Android 15 or newer, hold the clock and open **Notifications**. Enable Muse updates, Do Not Disturb access and review alerts, then choose **Turn on Essentials**. The app creates its own priority mode. Calls from anyone, alarms, media playback and existing Android priority channels are allowed. Review the phone’s Do Not Disturb exceptions separately. Emergency and system alerts follow device rules. Other modes may impose additional restrictions.

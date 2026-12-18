@@ -124,4 +124,24 @@ class AttentionTest {
         assertTrue(queue.put(chat("Thanks",15),Attention.DISCARD))
         assertNull(queue["chat"])
     }
+
+    @Test fun bypassRemovesOnlyAllowedItemsAndNeverRealerts() {
+        var bypass = true
+        val routing = MessageTriage(ctx) { if (bypass) null else NotificationManager.IMPORTANCE_DEFAULT }
+        ctx.triagePrefs.edit().putBoolean("enabled",true).commit()
+        val whatsapp = sbn(body="Dinner tomorrow?")
+        val telegram = sbn(pkg="org.telegram.messenger",body="Meet tomorrow?")
+        val business = sbn(pkg="com.whatsapp.w4b",body="Please review tomorrow")
+        routing.receive(whatsapp,true)
+        routing.receive(telegram,true)
+        assertTrue(routing.queue.visible.isEmpty())
+        bypass = false
+        for (item in listOf(whatsapp,telegram,business)) routing.receive(item,true)
+        assertEquals(3,routing.queue.visible.size)
+        routing.removeBypassed { it == whatsapp.key || it == telegram.key }
+        assertEquals(business.key,routing.queue.visible.single().message.key)
+        assertTrue(ctx.alerts.activeNotifications.isEmpty())
+        routing.receive(telegram,true)
+        assertNotNull(routing.queue[telegram.key])
+    }
 }
