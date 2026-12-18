@@ -26,9 +26,36 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     internal val briefing = Briefing(this)
     internal val orbitArt by lazy { dashboardArt() }
     internal var wasDefault = false
+    internal var displayedSnapshot: MuseSnapshot? = null
+    internal var updateScreen: (() -> Unit)? = null
+    internal fun visibleUpdate(): MuseSnapshot? {
+        if (host.hasUpdates()) return host.snapshot()
+        if (host.updates().contains(UPDATE_KEY)) host.updates().edit().clear().apply()
+        return null
+    }
+    internal fun homeSnapshot() = visibleUpdate()?.takeUnless { host.updates().getBoolean("hidden",false) }
+    private val refreshUpdates = Runnable {
+        if (!isAttachedToWindow || !prefs.loaded) return@Runnable
+        if (returnTo == null) {
+            if (displayedSnapshot != homeSnapshot()) home()
+        } else updateScreen?.invoke()
+    }
+    private val updateListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+        if (key == UPDATE_KEY || key == null) {
+            removeCallbacks(refreshUpdates)
+            post(refreshUpdates)
+        }
+    }
+    internal fun trackExpiry(value: MuseSnapshot?) {
+        removeCallbacks(refreshUpdates)
+        if (value != null) postDelayed(refreshUpdates,
+            (value.version + SNAPSHOT_LIFE - System.currentTimeMillis()).coerceAtLeast(1))
+    }
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
-        if (hasWindowFocus && prefs.loaded && (briefing.refreshNeeded() || wasDefault != isHomeApp())) home()
+        if (!hasWindowFocus || !prefs.loaded) return
+        if (briefing.refreshNeeded() || wasDefault != isHomeApp()) home()
+        else refreshUpdates.run()
     }
 
     val density = resources.displayMetrics.density
@@ -67,6 +94,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         requestApplyInsets()
+        host.updates().registerOnSharedPreferenceChangeListener(updateListener)
         briefing.start()
         catalog = Catalog(host) { entries ->
             apps = entries
@@ -77,6 +105,8 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
 
     override fun onDetachedFromWindow() {
+        host.updates().unregisterOnSharedPreferenceChangeListener(updateListener)
+        removeCallbacks(refreshUpdates)
         briefing.stop()
         catalog?.stop()
         catalog = null
@@ -92,6 +122,7 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     fun show(view: View, onBack: (() -> Unit)? = null) {
         requireNotNull(host.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(windowToken,0)
         onRefresh = null
+        updateScreen = null
         returnTo = onBack
         wallpaper.visibility = if (onBack == null) VISIBLE else GONE
         content.removeAllViews()

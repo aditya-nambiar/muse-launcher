@@ -4,6 +4,28 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
+## Eclipse v7 · Local Muse updates
+
+Long-press the clock and choose **Muse updates → Notification access → Eclipse · Muse updates**. Android grants access across apps. This service immediately filters by personal profile and Muse package, independent of the optional general Kvaesitso listener. No accessibility permission is needed. Disable the same switch to disconnect. Returning Home with access off clears this cache.
+
+A tagged scheduled message can temporarily replace the widget or compact dashboard. Tap the header to see the whole snapshot, open the configured dashboard, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through decisions. **Later** hides one on this device until the next snapshot. **Review in Muse** uses the active Muse notification's activity when available and otherwise opens the installed Muse app. Muse controls the destination and all authorizations. A tap never sends a reply, approves a request, or executes text from a notification.
+
+### Publishing from Muse
+
+Configure a separate task in your own main Muse chat. Example instructions for the task follow.
+
+> Each day at 7 AM America/Los_Angeles, publish a single plain-text summary here. Use at most 90 ASCII characters total. Begin with E7 and the actual UTC generation minute in yyyyMMddHHmm, separated by a space. Add one or more labeled fields separated by spaces. Finish with a space and END. Include only current verified facts safe to display on a notification. Prefer pending decisions. Shorten content to fit, without truncating the end marker. No external actions.
+
+Example of the format with a fictional timestamp and data
+
+```text
+E7 202612181500 BRIEFING: Inbox sorted TODAY: Meeting 9am DECISION: Review draft END
+```
+
+Supported labels are `BRIEFING:`, `TODAY:`, `DECISION:`, `ALERT:` and `COMPLETED:`. Repeat DECISION for multiple choices. Each minute identifies one complete replacement. An incomplete newer message hides earlier requests until repaired by a valid message with the same or newer timestamp. Older updates and duplicates are ignored. Messages older than 24 hours or over five minutes ahead of device time are ignored.
+
+The feature depends on Muse posting a notification in its conversation or task updates channel. Normal chat, dashboard choices and native approvals may have no matching notification. Eclipse reads active notifications on reconnection and stores only the latest accepted snapshot or incomplete version marker and local display preferences. The cache is excluded from Android backups. It cannot reconstruct a message missed and removed before the listener saw it. Content can appear on Home and in normal Muse previews. No additional server, device polling or ongoing network connection is used by this feature.
+
 ## Review requests from Home
 
 1. For a compact shortcut, open your dashboard Space in Muse and choose **Add shortcut** while Eclipse is Home. Hold the clock, choose **Briefing widget**, then pick that Space under **Compact dashboard**. Tap **Briefing & requests** to open it. This shortcut takes no favorite slot and displays no live counts.

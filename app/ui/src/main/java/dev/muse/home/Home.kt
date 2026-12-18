@@ -103,11 +103,14 @@ fun HomePanel.home() {
     time.setOnLongClickListener { edit(); true }
     c.put(time,top=6)
     wasDefault = isHomeApp()
-    c.gap(if (wasDefault) 24 else 8)
+    val update = homeSnapshot()
+    displayedSnapshot = update
+    trackExpiry(update)
+    c.gap(if (wasDefault && update == null) 24 else 8)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
     val compact = briefing.dashboardTarget
     val widget = briefing.view()
-    if (compact == null) {
+    if (compact == null && update == null) {
         val badge = row()
         badge.gravity = Gravity.CENTER
         badge.addView(glyph("AudioLines",20,accent))
@@ -122,12 +125,13 @@ fun HomePanel.home() {
     }
 
     // Spend extra height above the dashboard. Keep the entire action area in thumb reach.
-    c.put(View(host),h=if (compact == null) 0 else 32,weight=1f)
-    if (compact != null) c.put(dashboardCard(compact))
+    c.put(View(host),h=if (compact == null || update != null) 0 else 32,weight=1f)
+    if (update != null) c.put(updateCard(update))
+    else if (compact != null) c.put(dashboardCard(compact))
     val header = row()
     header.flex(caption("Spaces").apply { setOnClickListener { spacesEditor() } },48)
     header.put(sectionLink("All spaces",::openAllSpaces),105,48)
-    c.put(header,top=if (compact == null) 0 else 10)
+    c.put(header,top=if (compact == null || update != null) 0 else 10)
     val direct = spaceShortcuts()
     val tiles = briefing.pinned.map { pin ->
         val active = compact == null && pin.id !in direct && pin.id == briefing.selected
@@ -176,7 +180,7 @@ fun HomePanel.home() {
         target.setOnLongClickListener { favorites(); true }
         dock.put(target,if (entries.size == 5 || resources.configuration.screenWidthDp < 340) 52 else 60,if (entries.size == 5 || resources.configuration.screenWidthDp < 340) 52 else 60)
     }
-    c.put(dock,top=20)
+    c.put(dock,top=if (update == null) 20 else 12)
     val controls = row()
     val nativeAsk = briefing.askView()
     if (nativeAsk != null) {
@@ -206,7 +210,7 @@ fun HomePanel.home() {
         call.setOnLongClickListener { museSetup(); true }
         controls.put(call,if (resources.configuration.screenWidthDp >= 370) 130 else 104,60)
     }
-    c.put(controls,top=20)
+    c.put(controls,top=if (update == null) 20 else 12)
     c.gap(10)
     show(scroll(c))
 }

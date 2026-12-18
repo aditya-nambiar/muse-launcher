@@ -38,6 +38,7 @@ fun HomePanel.edit() {
     } else if (briefing.available(ASK)) option(c,"Mic","Use Muse Ask Bar","Keep app search beside Muse’s own widget") {
         briefing.choose(ASK)
     }
+    option(c,"Sparkles","Muse updates",if (host.hasUpdates()) "On · Stored on this phone" else "Off",::updateSettings)
     option(c,"CalendarDays","Briefing widget",if (briefing.dashboardTarget != null) "Compact · Briefing & requests" else "Dashboard shortcut or widget",::briefingSetup)
     option(c,"House","Default home app",if (isHomeApp()) "Eclipse is Home" else "Set Eclipse as Home",::chooseHome)
     c.put(button("Done",true,::home),top=20)

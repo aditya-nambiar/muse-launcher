@@ -16,6 +16,7 @@
         <exclude domain="sharedpref" path="muse_home_v1.xml" />
         <exclude domain="sharedpref" path="muse_widget_v1.xml" />
         <exclude domain="sharedpref" path="muse_space_shortcuts.xml" />
+        <exclude domain="sharedpref" path="eclipse_updates.xml" />
         <exclude
             domain="sharedpref"
             path="owncloud.xml" />
@@ -36,6 +37,7 @@
         <exclude domain="sharedpref" path="muse_home_v1.xml" />
         <exclude domain="sharedpref" path="muse_widget_v1.xml" />
         <exclude domain="sharedpref" path="muse_space_shortcuts.xml" />
+        <exclude domain="sharedpref" path="eclipse_updates.xml" />
         <exclude
             domain="sharedpref"
             path="owncloud.xml" />
