@@ -31,6 +31,7 @@ fun HomePanel.edit() {
     }
     option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
     option(c,"Orbit","App groups","Choose names, icons and apps",::groupsEditor)
+    option(c,"Lock","Distracting apps","Require math before opening selected apps",::distractionGroup)
     option(c,"Star","Favorite Spaces","Pin up to five Spaces",::spacesEditor)
     c.put(caption("Appearance"),top=18)
     option(c,"Palette","App icons",if (prefs.themedIcons) "Eclipse · Muted lavender" else "Original colours") {
@@ -154,7 +155,6 @@ fun HomePanel.briefingSetup() {
 
 fun HomePanel.groupsEditor() {
     val c = page("App groups",::edit)
-    option(c,"Lock","Distracting apps","Math required to save changes") { editDistractions(::groupsEditor) }
     prefs.groups.forEachIndexed { i,g ->
         option(c,g.icon,g.name,g.ids.size.toString() + " apps") { groupEditor(i) }
     }

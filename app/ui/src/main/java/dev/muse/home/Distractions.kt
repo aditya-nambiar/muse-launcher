@@ -140,7 +140,7 @@ internal fun Activity.guardLaunch(pkg: String, name: String, launch: () -> Unit)
 internal val AppEntry.pkg get() = info.componentName.packageName
 
 internal fun HomePanel.distractionGroup() {
-    val c = page("Distracting apps",::home,false)
+    val c = page("Distracting apps",::edit,false)
     val selected = host.distractingApps
     c.put(text("Solve two questions each time you open an app.",14,muted))
     val query = field("Find an app")

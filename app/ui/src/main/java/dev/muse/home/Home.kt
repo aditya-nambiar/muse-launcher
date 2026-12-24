@@ -1,6 +1,9 @@
 package dev.muse.home
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Typeface
+import android.provider.AlarmClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -66,7 +69,6 @@ private fun HomePanel.collectionsHeader(): View {
         }
         true
     }
-    header.put(sectionLink("Distracting apps",::distractionGroup),128,48)
     header.put(sectionLink("All apps") { drawer(false) },83,48)
     return header
 }
@@ -100,6 +102,23 @@ private fun HomePanel.clockFace() = column().apply {
     put(clock("EEEE, MMMM d","EEEE, MMMM d",15,450),h=22)
 }
 
+private fun HomePanel.openClock() {
+    // Use the phone's alarm handler to identify Clock, then open its normal entry point.
+    val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val pm = host.packageManager
+    val pkg = alarms.resolveActivity(pm)?.packageName ?: return notice("No clock app available")
+    val intent = pm.getLaunchIntentForPackage(pkg) ?: alarms
+    host.guardLaunch(pkg,"Clock") {
+        try {
+            host.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            notice("No clock app available")
+        } catch (_: SecurityException) {
+            notice("Couldn't open Clock")
+        }
+    }
+}
+
 // Draw immediately on process start. Loading profile apps can take several frames.
 internal fun HomePanel.startingHome() = column().apply {
     pad(24)
@@ -111,6 +130,7 @@ fun HomePanel.home() {
     val c = column()
     c.pad(24)
     val time = clockFace()
+    time.setOnClickListener { openClock() }
     time.setOnLongClickListener { edit(); true }
     val count = pendingMessages().size
     // Keep the clock centred whether or not the pending shortcut is visible.

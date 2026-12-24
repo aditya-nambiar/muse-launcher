@@ -2,8 +2,12 @@ package dev.muse.home
 
 import android.app.Activity
 import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.provider.AlarmClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -58,6 +62,56 @@ class HomeTest {
         val dir = File("build/reports/screens").apply { mkdirs() }
         File(dir,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         bitmap.recycle()
+    }
+
+    private fun HomePanel.clockTarget() = tree().filterIsInstance<android.widget.TextClock>().first().parent as View
+
+    @Test fun clockTapUsesTheClockLauncherEntryAndHonorsDistractionRules() = with(panel()) {
+        val pm = org.robolectric.Shadows.shadowOf(host.packageManager)
+        val activity = org.robolectric.Shadows.shadowOf(host)
+        val clock = ComponentName("example.clock","example.clock.Main")
+        val alarm = ComponentName("example.clock","example.clock.Alarm")
+        pm.addActivityIfNotPresent(alarm)
+        pm.addIntentFilterForActivity(alarm,IntentFilter(AlarmClock.ACTION_SHOW_ALARMS).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+        })
+        assertTrue(clockTarget().performClick())
+        assertEquals(AlarmClock.ACTION_SHOW_ALARMS,activity.nextStartedActivity.action)
+        pm.addActivityIfNotPresent(clock)
+        pm.addIntentFilterForActivity(clock,IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        })
+        assertTrue(clockTarget().performClick())
+        assertEquals(clock,activity.nextStartedActivity.component)
+        host.getSharedPreferences("eclipse_distractions",0).edit()
+            .putStringSet("packages",setOf(clock.packageName)).apply()
+        assertTrue(clockTarget().performClick())
+        assertNull(activity.nextStartedActivity)
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().run {
+            assertTrue(isShowing)
+            cancel()
+        }
+        assertNull(activity.nextStartedActivity)
+    }
+
+    @Test fun clockHoldOpensSettingsWithDistractionsOffHome() = with(panel()) {
+        fun onHome() {
+            assertNotNull(label("All apps"))
+            assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Distracting apps" })
+        }
+        onHome()
+        assertTrue(clockTarget().performLongClick())
+        assertNull(org.robolectric.Shadows.shadowOf(host).nextStartedActivity)
+        assertNotNull(label("Edit home"))
+        tap("Distracting apps")
+        tap("Edit distracting apps")
+        assertNotNull(label("Save changes"))
+        assertTrue(back())
+        assertNotNull(label("Edit distracting apps"))
+        assertTrue(back())
+        assertNotNull(label("Edit home"))
+        assertTrue(back())
+        onHome()
     }
 
     @Test fun weatherShortcutHasItsOwnTouchTargetAndOnlyOpensOnTap() = with(panel()) {

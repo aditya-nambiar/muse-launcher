@@ -6,7 +6,7 @@ Eclipse uses the installed Muse app directly. No extra server, account pairing o
 
 ## Eclipse v13 · Home widget
 
-Hold the Home clock or open **Edit Eclipse Home** at the top of launcher settings. **Home widget** shows the current selection. When Feed is active, tap **Remove Muse Feed** directly in the editor. This removes the widget from Eclipse and leaves the Feed in Muse untouched.
+Tap the time or date to open Clock. Hold either to open **Edit home**, also available as **Edit Eclipse Home** at the top of launcher settings. **Home widget** shows the current selection. When Feed is active, tap **Remove Muse Feed** directly in the editor. This removes the widget from Eclipse and leaves the Feed in Muse untouched.
 
 With the Home widget **Off**, pinned Spaces remain shortcuts. A Space without a working shortcut opens its snapshot separately. To put a snapshot back on Home, select **Home widget → Favorite Space preview** or choose **Muse Space**. The Ask Bar, Muse updates and Catch up are independent of this setting.
 
@@ -49,7 +49,7 @@ While Essentials is active, the personal Muse app’s **Needs your action** chan
 
 ## Distracting apps
 
-Tap **Distracting apps** next to **All apps**. X, Chrome and YouTube start selected. A launch requires two fresh questions combining addition and subtraction. Cancelling gives no unlock, and there is no grace period. Choose **Edit distracting apps**, change the selection and tap **Save changes**. Solve three questions with parentheses and two-digit multiplication to save the new selection. The same editor is under **Edit home → App groups**.
+Hold the Home clock and choose **Distracting apps** in **Edit home**. X, Chrome and YouTube start selected. A launch requires two fresh questions combining addition and subtraction. Cancelling gives no unlock, and there is no grace period. Choose **Edit distracting apps**, change the selection and tap **Save changes**. Solve three questions with parentheses and two-digit multiplication to save the new selection.
 
 The list uses package names, so aliases and work copies share the same rule. Regular collections and favorites are independent. The challenge applies to Eclipse app launches. Android Recents, other apps, external links, system notifications and third-party widget actions can start apps outside Eclipse. No accessibility service or device monitoring is used.
 
