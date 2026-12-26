@@ -140,7 +140,8 @@ fun HomePanel.home() {
         topMargin = dp(13)
     }
     val update = homeSnapshot()
-    val weather = host.temperature()
+    val spaceMode = briefing.spaceMode
+    val weather = homeWeather()
     displayedWeather = weather
     val compact = briefing.dashboardTarget
     val expandedWeather = weather?.takeIf { update == null && compact != null }
@@ -160,10 +161,10 @@ fun HomePanel.home() {
     displayedDate = java.time.LocalDate.now()
     trackExpiry(update,displayedWeather)
     if (!wasDefault || update != null) c.gap(8)
-    else if (expandedWeather == null) c.gap(24)
+    else if (!spaceMode && expandedWeather == null) c.gap(24)
     if (!wasDefault) c.put(button("Set as Home",true,::chooseHome))
     val widget = briefing.view()
-    if (compact == null && update == null) {
+    if (!spaceMode && compact == null && update == null) {
         val badge = row()
         badge.gravity = Gravity.CENTER
         badge.addView(glyph("AudioLines",20,accent))
@@ -174,10 +175,14 @@ fun HomePanel.home() {
         if (widget != null) c.put(widget,h=briefing.height)
     }
 
-    // Split the free space around quiet weather without moving the controls below it.
-    if (expandedWeather != null) {
+    // Center the Space or quiet weather without moving the controls below it.
+    if (spaceMode || expandedWeather != null) {
         c.put(View(host),h=12,weight=1f)
-        c.put(weatherCard(expandedWeather))
+        when {
+            expandedWeather != null -> c.put(weatherCard(expandedWeather))
+            widget != null -> c.put(widget,h=briefing.height)
+            else -> c.put(button("Reconnect Space briefing",false,::briefingSetup))
+        }
         c.put(View(host),h=12,weight=1f)
     } else {
         c.put(View(host),h=0,weight=1f)
@@ -191,10 +196,10 @@ fun HomePanel.home() {
         setOnLongClickListener { briefingSetup(); true }
     },98,48)
     header.put(sectionLink("All spaces",::openAllSpaces),94,48)
-    c.put(header,top=if (compact == null || update != null || expandedWeather != null) 0 else 10)
+    c.put(header,top=if (spaceMode || compact == null || update != null || expandedWeather != null) 0 else 10)
     val direct = spaceShortcuts()
     val tiles = briefing.pinned.map { pin ->
-        val active = compact == null && pin.id !in direct && pin.id == briefing.selected
+        val active = !spaceMode && compact == null && pin.id !in direct && pin.id == briefing.selected
         spaceTile(pin.name,briefing.pinIcon(pin),active) { launchSpacePin(pin,direct[pin.id]) }
     } + prefs.spaces.map { space ->
         spaceTile(space.name,space.icon,false) { openSpace(space) }

@@ -4,7 +4,15 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v13 · Home widget
+## Eclipse v20 · Space briefing
+
+Hold the clock and select **Home widget → Space briefing**. Choose the private briefing Space in Muse’s picker. Android may ask to bind the widget. Cancel to keep the current layout. This uses a separate widget slot and leaves all five favorite Spaces available.
+
+Muse supplies the entire snapshot and controls its refresh. Tapping the snapshot opens its Space. Eclipse cannot read the contents or decide whether a rendered image is stale. Include a visible generation time in the Space itself. No launcher polling, notification access, server, or additional account is required for this view. The weather shortcut remains beside the clock. The Space supplies its own temperature when available.
+
+Changing this setting leaves existing Muse schedules and alerts alone. To compare, select **Home widget → Compare notification briefing → View latest update** if you receive tagged Muse messages. They cannot cover the Space. Check for a newer timestamp on Home after a scheduled run with Muse closed before stopping the old task in Muse. Keep native approvals enabled. Select **Home widget → Restore previous layout** to release only the dedicated binding. If the widget provider disappears, tap **Reconnect Space briefing** on Home to reselect or restore.
+
+## Home widget
 
 Tap the time or date to open Clock. Hold either to open **Edit home**, also available as **Edit Eclipse Home** at the top of launcher settings. **Home widget** shows the current selection. When Feed is active, tap **Remove Muse Feed** directly in the editor. This removes the widget from Eclipse and leaves the Feed in Muse untouched.
 
@@ -57,11 +65,11 @@ The list uses package names, so aliases and work copies share the same rule. Reg
 
 The shortcut beside the clock opens Samsung Weather or the Android weather app. With a compact dashboard, a fresh temperature fills the briefing slot when Muse is quiet. When a briefing or request appears, the temperature moves to the top left beside the clock. Both views open the same forecast. The last reading expires two hours after the briefing timestamp, including when later messages omit weather. Eclipse makes no forecast requests and does not check location for this feature.
 
-## Local Muse updates
+## Optional notification briefings
 
 Long-press the clock and choose **Muse updates → Notification access → Eclipse · Muse updates**. Android grants access across apps. This service immediately filters by personal profile and Muse package, independent of the optional general Kvaesitso listener. No accessibility permission is needed. Disable the same switch to disconnect. Returning Home with access off clears this cache.
 
-Choose **Home widget → Compact dashboard** and select a Space to put fresh briefings on Home. A separate **Dashboard** link next to **All spaces** opens that Space. Received summaries show up to two lines with their generation time. Routine text disappears at local midnight. A quiet check-in clears the old card. Alerts, linked actions and decision questions ending in a question mark trigger the Needs you view. These can also appear without a compact dashboard.
+Choose **Home widget → Compact dashboard** and select a Space to put fresh briefings on Home. A separate **Dashboard** link next to **All spaces** opens that Space. Received summaries show up to two lines with their generation time. Routine text disappears at local midnight. A quiet check-in clears the old card. Alerts, linked actions and decision questions ending in a question mark trigger the Needs you view. These can also appear without a compact dashboard unless Space briefing is selected.
 
 In **Muse updates**, check the latest timestamp, restore a hidden briefing or use **Check active notifications** to re-read still-posted Muse notifications on demand. If Muse posted in chat without an Android notification, copy the entire E7 line through END and choose **Recover from chat**. Paste and confirm to import it. Eclipse labels manual entries, rejects stale or incomplete copies and replaces them on the next newer delivery. It never reads the clipboard automatically. Tap the header to see the whole snapshot, restore hidden decisions or hide this update. Swipe horizontally or tap the counter to cycle through actions. **Later** hides one on this device until the next snapshot. **Open Muse Dash** launches the selected, pinned personal Muse Dash Space. Choose the indicated **Muse dashboard** or **Tasks** tab and look for the displayed title. The shortcut opens the Space only. The item reference is visible in details for follow-up with Muse. Eclipse never launches the briefing notification or resumes an arbitrary Muse screen for a line with no destination. Native approval alerts remain separate. A tap never sends a reply, approves a request, or executes text from a notification.
 

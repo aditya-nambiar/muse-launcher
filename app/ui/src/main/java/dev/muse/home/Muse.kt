@@ -105,7 +105,7 @@ private fun HomePanel.showPin(pin: WidgetPin, shortcut: String?) {
             notice("Shortcut unavailable. Showing its snapshot.")
         }
     }
-    if (briefing.isOff || briefing.hasPrimary || briefing.dashboardTarget != null) {
+    if (briefing.spaceMode || briefing.isOff || briefing.hasPrimary || briefing.dashboardTarget != null) {
         val preview = briefing.preview(pin.id) ?: return notice("Space unavailable. Check Favorite Spaces.")
         page(pin.name,::home).put(preview,h=briefing.height)
     } else briefing.select(pin.id)

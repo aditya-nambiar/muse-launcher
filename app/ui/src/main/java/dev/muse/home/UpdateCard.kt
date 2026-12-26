@@ -180,7 +180,7 @@ internal fun HomePanel.updateDetails() {
         host.updates().edit().remove("later").apply()
         home()
     },top=10)
-    c.put(button("Hide this update") {
+    if (!briefing.spaceMode) c.put(button("Hide this update") {
         if (host.snapshot() == value) host.updates().edit().putBoolean("hidden",true).apply()
         home()
     },top=10)
@@ -203,6 +203,9 @@ internal fun HomePanel.updateSettings() {
         else -> "Latest  ·  " + stamp(current)
     }))
     c.put(text(when {
+        briefing.spaceMode && !enabled -> "Notification briefings are off. Your Space briefing works independently."
+        briefing.spaceMode && current == null -> "No recent notification briefing to compare. Home shows your Space."
+        briefing.spaceMode -> "Home shows your Space. View the last notification briefing below to compare."
         !enabled -> "Enable notification access for Eclipse · Muse updates to receive briefings."
         current == null || !current.sameDay(now) -> "No briefing received today. Check for a missed Muse notification or open Muse."
         current.incomplete -> "The last message was incomplete. Open Muse to check the original."
@@ -213,7 +216,7 @@ internal fun HomePanel.updateSettings() {
         else -> "Today’s briefing is on Home. Tap it for details."
     },15,muted),top=14)
     if (current != null) {
-        if (current.showOnHome(later,compact,now) && hidden) c.put(button("Restore on Home") {
+        if (!briefing.spaceMode && current.showOnHome(later,compact,now) && hidden) c.put(button("Restore on Home") {
             host.updates().edit().remove("hidden").apply()
             home()
         },top=10)
@@ -233,7 +236,7 @@ internal fun HomePanel.updateSettings() {
         c.put(button("Recover from chat",false,::recoverBriefing),top=10)
     }
     c.put(button("Home widget",false,::briefingSetup),top=10)
-    c.put(text("Eclipse keeps the last tagged Muse update for up to 24 hours. Android grants notification access across apps. Briefings only use Muse notifications in your personal profile.",14,muted),top=16)
+    c.put(text("Eclipse keeps the last tagged Muse update for up to 24 hours. Android grants notification access across apps. Only personal Muse notifications supply this history. Space widgets work separately.",14,muted),top=16)
     c.put(button("Notification access",!enabled) {
         val detail = Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(AndroidSettings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,

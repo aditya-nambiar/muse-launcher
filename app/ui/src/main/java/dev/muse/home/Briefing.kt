@@ -18,6 +18,7 @@ import org.json.JSONObject
 // Independent of Kvaesitso's widget screen. Never adopt IDs owned by a different host.
 private const val HOST_ID = 0x4D5553
 private const val WIDGET = "briefingWidget"
+private const val SPACE_BRIEFING = "spaceBriefingId"
 private const val WIDGET_OFF = "homeWidgetOff"
 internal const val SPACE = "SpaceWidgetReceiver"
 internal const val ASK = "AskBarWidgetReceiver"
@@ -45,6 +46,31 @@ private fun Context.widgetId(): Int {
     return primaryId().takeIf { it != 0 } ?: pins.find { it.id == selected }?.id
         ?: pins.firstOrNull()?.id ?: 0
 }
+// A dedicated binding overlays the previous layout. Don't re-use a pin, even at the five-Space limit.
+private fun Context.spaceBriefingId() = widgetPrefs().getInt(SPACE_BRIEFING,0)
+private fun Context.activeId() = spaceBriefingId().takeIf { it != 0 } ?: widgetId()
+private fun Context.savedIds() = pins().mapTo(mutableSetOf()) { it.id }.apply {
+    add(primaryId())
+    add(spaceBriefingId())
+    add(widgetPrefs().getInt(ASK_ID,0))
+}
+private fun Context.releaseUnused(host: AppWidgetHost, id: Int) {
+    if (id != 0 && id !in savedIds() && id in host.appWidgetIds) host.deleteAppWidgetId(id)
+}
+
+// Restored preferences can outlive Android's widget database. A new allocation
+// must not become an alias of a stale favorite or a previous Home layout.
+internal fun Context.allocateDistinctId(allocate: () -> Int, release: (Int) -> Unit): Int {
+    val reserved = savedIds()
+    repeat(reserved.size + 1) {
+        val next = allocate()
+        check(next != AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (next !in reserved) return next
+        release(next)
+    }
+    error("Could not allocate a distinct widget ID")
+}
+
 private fun Context.savePins(items: List<WidgetPin>, active: Int) {
     val array = JSONArray(items.map { JSONObject().put("id",it.id).put("name",it.name) })
     val editor = widgetPrefs().edit().putString(PINS,array.toString()).putInt(SELECTED,active)
@@ -74,11 +100,11 @@ internal class Briefing(private val panel: HomePanel) {
     private val manager = AppWidgetManager.getInstance(activity)
     private val widgets = AppWidgetHost(activity,HOST_ID)
     private var listening = false
-    private var displayedId = activity.widgetId()
+    private var displayedId = activity.activeId()
 
     private var displayedAsk = askId
     val askId get() = activity.widgetPrefs().getInt(ASK_ID,0)
-    fun refreshNeeded() = displayedId != activity.widgetId() || displayedAsk != askId
+    fun refreshNeeded() = displayedId != activity.activeId() || displayedAsk != askId
     fun removeAsk() {
         val old = askId
         activity.widgetPrefs().edit().remove(ASK_ID).apply()
@@ -108,7 +134,9 @@ internal class Briefing(private val panel: HomePanel) {
     val hasPrimary get() = primary != 0
     val isOff get() = activity.widgetPrefs().getBoolean(WIDGET_OFF,false)
     val hasFeed get() = hasPrimary && manager.getAppWidgetInfo(primary)?.isMuse(FEED) == true
+    val spaceMode get() = activity.spaceBriefingId() != 0
     val homeLabel: String get() = when {
+        spaceMode -> "Space briefing"
         dashboardTarget != null -> "Briefing & requests"
         isOff -> "Off"
         hasFeed -> "Muse Feed"
@@ -146,7 +174,7 @@ internal class Briefing(private val panel: HomePanel) {
         panel.home()
     }
 
-    fun hasWidget() = activity.widgetId() != AppWidgetManager.INVALID_APPWIDGET_ID
+    fun hasWidget() = activity.activeId() != AppWidgetManager.INVALID_APPWIDGET_ID
     fun available(kind: String) = manager.getInstalledProvidersForPackage(
         MUSE_PACKAGE,Process.myUserHandle()
     ).any { it.isMuse(kind) }
@@ -162,25 +190,31 @@ internal class Briefing(private val panel: HomePanel) {
         listening = false
     }
 
-    val height get() = (activity.resources.configuration.screenHeightDp -
-        (if (panel.wasDefault) 633 else 671) - ((pinned.size + panel.prefs.spaces.size - 1).coerceAtLeast(0)/2)*61).coerceIn(132,220)
+    private val spaceHeight get() = (regularHeight + 48).coerceIn(132,160)
+    val height get() = if (spaceMode) spaceHeight else regularHeight.coerceIn(132,220)
+    private val regularHeight get() = (activity.resources.configuration.screenHeightDp -
+        (if (panel.wasDefault) 633 else 671) - ((pinned.size + panel.prefs.spaces.size - 1).coerceAtLeast(0)/2)*61)
 
     fun preview(id: Int) = render(id,false)
     fun view(): View? {
-        displayedId = activity.widgetId()
-        return if (dashboardTarget == null) render(displayedId,false) else null
+        displayedId = activity.activeId()
+        return when {
+            spaceMode -> render(displayedId,false,spaceOnly=true)
+            dashboardTarget == null -> render(displayedId,false)
+            else -> null
+        }
     }
     fun askView(): View? {
         displayedAsk = askId
         return render(displayedAsk,true)
     }
     @Suppress("DEPRECATION")
-    private fun render(id: Int, ask: Boolean): View? {
+    private fun render(id: Int, ask: Boolean, spaceOnly: Boolean = false): View? {
         if (id == 0) return null
         return runCatching {
             val info = manager.getAppWidgetInfo(id) ?: return null
             if (ask && !info.isMuse(ASK)) return null
-            if (!ask && !info.isMuse(SPACE) && !info.isMuse(FEED)) return null
+            if (!ask && !info.isMuse(SPACE) && (spaceOnly || !info.isMuse(FEED))) return null
             start()
             val widthDp = if (ask) activity.askWidth() else activity.widgetWidth()
             val heightDp = if (ask) ASK_HEIGHT else height
@@ -206,10 +240,25 @@ internal class Briefing(private val panel: HomePanel) {
         panel.home()
     }
 
-    fun choose(kind: String, name: String = "") {
+    fun restorePrevious() {
+        val old = activity.spaceBriefingId()
+        activity.widgetPrefs().edit().remove(SPACE_BRIEFING).apply()
+        activity.releaseUnused(widgets,old)
+        if (!hasWidget() && askId == 0) stop()
+        panel.home()
+    }
+
+    fun choose(kind: String, name: String = "", asBriefing: Boolean = false) {
+        require(!asBriefing || (kind == SPACE && name.isEmpty()))
+        val size = when {
+            kind == ASK -> ASK_HEIGHT
+            asBriefing -> spaceHeight
+            else -> height
+        }
         panel.home()
         activity.startActivity(Intent(activity,BriefingSetupActivity::class.java)
-            .putExtra("kind",kind).putExtra(PIN_NAME,name).putExtra("heightDp",if (kind == ASK) ASK_HEIGHT else height))
+            .putExtra("kind",kind).putExtra(PIN_NAME,name)
+            .putExtra(SPACE_BRIEFING,asBriefing).putExtra("heightDp",size))
     }
 }
 
@@ -231,7 +280,7 @@ class BriefingSetupActivity : Activity() {
             val info = manager.getInstalledProvidersForPackage(MUSE_PACKAGE,Process.myUserHandle())
                 .firstOrNull { it.isMuse(kind) }
                 ?: return@setup cancel("That Muse widget isn't installed.")
-            id = widgets.allocateAppWidgetId()
+            id = allocateDistinctId(widgets::allocateAppWidgetId,widgets::deleteAppWidgetId)
             val options = bindOptions(intent.getIntExtra("heightDp",180),kind == ASK)
             if (manager.bindAppWidgetIdIfAllowed(id,info.provider,options)) configure()
             else startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
@@ -270,6 +319,13 @@ class BriefingSetupActivity : Activity() {
 
     private fun save() {
         if (manager.getAppWidgetInfo(id)?.isMuse(kind) != true) return cancel("Widget unavailable")
+        if (kind == SPACE && intent.getBooleanExtra(SPACE_BRIEFING,false)) {
+            val old = spaceBriefingId()
+            widgetPrefs().edit().putInt(SPACE_BRIEFING,id).apply()
+            releaseUnused(widgets,old)
+            finish()
+            return
+        }
         if (kind == ASK) {
             val old = widgetPrefs().getInt(ASK_ID,0)
             widgetPrefs().edit().putInt(ASK_ID,id).apply()
@@ -293,7 +349,7 @@ class BriefingSetupActivity : Activity() {
     }
 
     private fun cancel(reason: String? = null) {
-        if (id != widgetId() && id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
+        releaseUnused(widgets,id)
         if (reason != null) Toast.makeText(this,reason,Toast.LENGTH_LONG).show()
         finish()
     }

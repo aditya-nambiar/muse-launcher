@@ -50,14 +50,15 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
         if (host.updates().contains(UPDATE_KEY)) host.updates().edit().clear().apply()
         return null
     }
+    internal fun homeWeather() = if (briefing.spaceMode) null else host.temperature()
     internal fun homeSnapshot() = visibleUpdate()?.takeIf {
-        !host.updates().getBoolean("hidden",false) &&
+        !briefing.spaceMode && !host.updates().getBoolean("hidden",false) &&
             it.showOnHome(host.updates().getInt("later",0),briefing.dashboardTarget != null,System.currentTimeMillis())
     }
     private val refreshUpdates = Runnable {
         if (!isAttachedToWindow || !prefs.loaded) return@Runnable
         if (returnTo == null) {
-            if (displayedSnapshot != homeSnapshot() || displayedWeather != host.temperature() ||
+            if (displayedSnapshot != homeSnapshot() || displayedWeather != homeWeather() ||
                 (displayedSnapshot != null && displayedDate != java.time.LocalDate.now())) home()
         } else updateScreen?.invoke()
     }

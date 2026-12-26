@@ -305,6 +305,107 @@ class HomeTest {
         assertEquals("Mind",restored.briefing.homeLabel)
     }
 
+    @Test fun restoredWidgetIdsAreNeverReassignedToANewSelection() = with(panel()) {
+        host.getSharedPreferences("muse_widget_v1",0).edit()
+            .putString("widgetPins","""[{"id":2,"name":"First"},{"id":3,"name":"Second"}]""")
+            .putInt("askBarId",4).putInt("briefingWidget",5).putInt("spaceBriefingId",6).apply()
+        var next = 2
+        val freed = mutableListOf<Int>()
+        assertEquals(7,host.allocateDistinctId({ next++ },{ freed.add(it) }))
+        assertEquals((2..6).toList(),freed)
+        assertEquals(listOf(2,3),briefing.pinned.map { it.id })
+    }
+
+    private fun HomePanel.bindTestWidget(id: Int, kind: String) {
+        val info = android.appwidget.AppWidgetProviderInfo().apply {
+            provider = ComponentName(MUSE_PACKAGE,"$MUSE_PACKAGE.widgets.$kind")
+            val receiver = android.content.pm.ActivityInfo().apply {
+                applicationInfo = host.applicationInfo
+            }
+            javaClass.getDeclaredField("providerInfo").apply { isAccessible = true }.set(this,receiver)
+        }
+        val manager = org.robolectric.Shadows.shadowOf(android.appwidget.AppWidgetManager.getInstance(host))
+        manager.addInstalledProvidersForProfile(android.os.Process.myUserHandle(),info)
+        manager.addBoundWidget(id,info)
+    }
+
+    @Test fun spaceBriefingHostsOnlyTheSelectedSpaceAndSurvivesReturningHome() = with(panel()) {
+        bindTestWidget(41,SPACE)
+        briefingSetup()
+        tap("Space briefing")
+        val launch = org.robolectric.Shadows.shadowOf(host).nextStartedActivity
+        assertEquals(SPACE,launch.getStringExtra("kind"))
+        assertTrue(launch.getBooleanExtra("spaceBriefingId",false))
+        assertFalse(briefing.spaceMode) // Picker not yet confirmed.
+        host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
+        assertTrue(briefing.refreshNeeded())
+        repeat(2) {
+            home()
+            assertFalse(briefing.refreshNeeded())
+            val view = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+            for (stamp in listOf("9 AM","10 AM")) {
+                val snapshot = android.widget.RemoteViews("android",android.R.layout.simple_list_item_1)
+                snapshot.setTextViewText(android.R.id.text1,"Updated $stamp")
+                view.updateAppWidget(snapshot)
+                assertNotNull(label("Updated $stamp"))
+            }
+            render("space-briefing")
+            assertEquals(41,view.appWidgetId)
+            assertEquals(dp(launch.getIntExtra("heightDp",0)),view.height)
+            assertTrue(label("All apps").width > 0)
+            tap("All apps")
+        }
+    }
+
+    @Test fun spaceBriefingRejectsFeedAndSupportsRecoveryWithoutNotificationAccess() = with(panel()) {
+        bindTestWidget(41,FEED)
+        val store = host.getSharedPreferences("muse_widget_v1",0)
+        store.edit().putInt("spaceBriefingId",41).putBoolean("homeWidgetOff",true).apply()
+        home()
+        assertFalse(tree().any { it is android.appwidget.AppWidgetHostView })
+        tap("Reconnect Space briefing")
+        tap("Restore previous layout")
+        assertEquals("Off",briefing.homeLabel)
+        assertFalse(briefing.hasWidget())
+    }
+
+    @Test fun newRequestsStayAvailableForComparisonAndRestoreWithPreviousLayout() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",0)
+        store.edit().putInt("spaceBriefingId",41).putInt("askBarId",13).putInt("briefingWidget",12)
+            .putString("widgetPins","""[{"id":5,"name":"First"},{"id":7,"name":"Second"}]""")
+            .putInt("selectedSpace",7).putString("dashboardTarget","aura_space_demo").apply()
+        val manager = host.getSystemService(android.app.NotificationManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(manager).setNotificationListenerAccessGranted(
+            ComponentName(host,MuseUpdates::class.java),true)
+        val now = System.currentTimeMillis()
+        val stamp = java.time.format.DateTimeFormatter.ofPattern("uuuuMMddHHmm",java.util.Locale.ROOT)
+            .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.ofEpochMilli(now))
+        val value = host.ingest(sequenceOf("E7 $stamp F62 ACTION: D/q3 Review quote END"),now)
+        assertNotNull(value)
+        home()
+        assertNull(displayedSnapshot)
+        assertNull(displayedWeather)
+        assertTrue(briefing.spaceMode)
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Review quote" })
+        tap("Reconnect Space briefing")
+        render("space-settings")
+        tap("Compare notification briefing")
+        tap("View latest update")
+        assertNotNull(label("Review quote"))
+        home()
+        edit()
+        tap("Home widget")
+        tap("Restore previous layout")
+        assertEquals("Briefing & requests",briefing.homeLabel)
+        assertEquals(value,displayedSnapshot)
+        assertEquals(62,displayedWeather?.degrees)
+        assertNotNull(label("Review quote"))
+        assertEquals(13,briefing.askId)
+        assertEquals(12,briefing.primary)
+        assertEquals(7,store.getInt("selectedSpace",0))
+        assertEquals(listOf(5,7),briefing.pinned.map { it.id })
+    }
+
     @Test fun turningOffDashboardKeepsFilterAndFavorites() = with(panel()) {
         val store = host.getSharedPreferences("muse_widget_v1",Activity.MODE_PRIVATE)
         store.edit().putString("widgetPins","""[{"id":5,"name":"Health"}]""").apply()

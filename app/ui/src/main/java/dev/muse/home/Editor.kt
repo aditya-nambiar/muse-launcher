@@ -26,7 +26,7 @@ fun HomePanel.edit() {
     val c = page("Edit home",::home)
     c.put(caption("Home screen"))
     option(c,"CalendarDays","Home widget",briefing.homeLabel,::briefingSetup)
-    if (briefing.hasFeed && briefing.dashboardTarget == null) {
+    if (!briefing.spaceMode && briefing.hasFeed && briefing.dashboardTarget == null) {
         option(c,"Minus","Remove Muse Feed","Keep favorite Spaces and the Ask Bar",briefing::turnOff)
     }
     option(c,"LayoutGrid","Favorite apps","Choose up to five dock shortcuts",::favorites)
@@ -109,6 +109,17 @@ fun HomePanel.briefingSetup() {
     val current = briefing.homeLabel
     c.put(caption("Current selection"))
     c.put(text(current,21,ink,600),top=6)
+    if (space) option(c,"Orbit",if (briefing.spaceMode) "Change briefing Space" else "Space briefing",
+        "Choose Muse Dash in Muse for a silent snapshot") {
+        briefing.choose(SPACE,asBriefing=true)
+    }
+    if (briefing.spaceMode) {
+        c.put(text(if (space) "Muse refreshes this widget. Tap it on Home to open the Space. Your chat schedule is separate."
+            else "The Muse widget is unavailable. Reinstall Muse or restore your previous layout.",14,muted),top=10)
+        option(c,"Sparkles","Compare notification briefing","Check the last update received by Eclipse",::updateSettings)
+        c.put(button("Restore previous layout",false,briefing::restorePrevious),top=14)
+        return
+    }
     if (briefing.hasWidget() || compact != null) {
         val remove = when {
             compact != null -> "Turn off Home widget"
