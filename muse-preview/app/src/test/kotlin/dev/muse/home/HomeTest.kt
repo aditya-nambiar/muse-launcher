@@ -357,6 +357,79 @@ class HomeTest {
         }
     }
 
+    @Test fun swipePagesCancelClicksLeaveTapsAloneAndNeverActOnTasks() = with(panel()) {
+        host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41)
+            .putString("widgetPins","""[{"id":42,"name":"Health Dashboard"}]""").apply()
+        bindTestWidget(41,SPACE)
+        bindTestWidget(42,SPACE)
+        home()
+        val pager = tree().filterIsInstance<SwipeCard>().single()
+        fun widget() = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+        val events = mutableListOf<Int>()
+        val original = widget()
+        original.setOnTouchListener { _,event ->
+            events.add(event.actionMasked)
+            true
+        }
+        fun swipe(x: Int, y: Int = 0, cancel: Boolean = false) {
+            render("pager")
+            fun send(action: Int, dx: Int, dy: Int) {
+                val ev = android.view.MotionEvent.obtain(0,10,action,
+                    dp(160+dx).toFloat(),dp(52+dy).toFloat(),0)
+                pager.dispatchTouchEvent(ev)
+                ev.recycle()
+            }
+            send(android.view.MotionEvent.ACTION_DOWN,0,0)
+            send(android.view.MotionEvent.ACTION_MOVE,x/2,y/2)
+            send(if (cancel) android.view.MotionEvent.ACTION_CANCEL else android.view.MotionEvent.ACTION_UP,x,y)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        swipe(0)
+        assertEquals(android.view.MotionEvent.ACTION_UP,events.last())
+        swipe(-90,cancel=true)
+        assertSame(original,widget())
+        events.clear()
+        swipe(-90)
+        assertNotNull(label("PENDING DECISIONS"))
+        assertEquals(listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_CANCEL),events)
+        swipe(90)
+        assertSame(original,widget())
+        swipe(100)
+        assertEquals(42,widget().appWidgetId)
+        swipe(100)
+        assertNotNull(label("PENDING DECISIONS"))
+        swipe(-90)
+        assertEquals(42,widget().appWidgetId)
+        swipe(-90)
+        assertSame(original,widget())
+        swipe(30,60)
+        assertSame(original,widget())
+        assertNull(org.robolectric.Shadows.shadowOf(host).nextStartedActivity)
+        assertTrue(pager.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,null))
+        assertNotNull(label("PENDING DECISIONS"))
+        renderHome(spacePageOffset)
+        assertNotNull(label("PENDING DECISIONS"))
+        home()
+        assertEquals(41,widget().appWidgetId)
+    }
+
+    @Test fun swipeSettingsReuseFavoritesAndDoNotAffectTheBriefingBinding() = with(panel()) {
+        val store = host.getSharedPreferences("muse_widget_v1",0)
+        store.edit().putInt("spaceBriefingId",41)
+            .putString("widgetPins","""[{"id":42,"name":"Health Dashboard"},{"id":43,"name":"Reading"}]""").apply()
+        briefingSetup()
+        tap("Swipe left")
+        tap("Reading")
+        assertEquals(43,briefing.sidePin(true)?.id)
+        tap("Swipe right")
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Reading" })
+        tap("Off")
+        assertNull(briefing.sidePin(false))
+        assertEquals(43,HomePanel(host).briefing.sidePin(true)?.id)
+        assertEquals(41,store.getInt("spaceBriefingId",0))
+        assertEquals(listOf(42,43),briefing.pinned.map { it.id })
+    }
+
     @Test fun spaceBriefingRejectsFeedAndSupportsRecoveryWithoutNotificationAccess() = with(panel()) {
         bindTestWidget(41,FEED)
         val store = host.getSharedPreferences("muse_widget_v1",0)

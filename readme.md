@@ -4,7 +4,15 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
-## Eclipse v20 · Space briefing
+## Eclipse v21 · Swipe through Spaces
+
+Swipe horizontally on the Space briefing. Swipe left for **Pending decisions** and right for **Health Dashboard** when that favorite widget is present. With three pages, swipes wrap around. The small marks below the widget show the current page. The **⋯** button inside the widget is Muse’s own menu. Tap **Reload** there for a fresh snapshot.
+
+The default decisions page is a shortcut. Choose **Open Muse Dash → Muse dashboard → Needs You**, then **Dismiss** or **Snooze** on the relevant card. The Tasks tab is separate. Swiping never modifies tasks or grants approvals. Muse does not provide a separate live view of this column to Eclipse.
+
+Long-press the clock, then choose **Home widget → Swipe left** or **Swipe right** to assign a favorite Space widget. Eclipse reuses the existing binding and loads each side only when first shown. Opening Home starts at the briefing. Notification redraws preserve the selected page.
+
+## Space briefing
 
 Hold the clock and select **Home widget → Space briefing**. Choose the private briefing Space in Muse’s picker. Android may ask to bind the widget. Cancel to keep the current layout. This uses a separate widget slot and leaves all five favorite Spaces available.
 

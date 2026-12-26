@@ -116,6 +116,13 @@ fun HomePanel.briefingSetup() {
     if (briefing.spaceMode) {
         c.put(text(if (space) "Muse refreshes this widget. Tap it on Home to open the Space. Your chat schedule is separate."
             else "The Muse widget is unavailable. Reinstall Muse or restore your previous layout.",14,muted),top=10)
+        c.put(caption("Swipe from briefing"),top=18)
+        option(c,"ArrowLeft","Swipe left",briefing.sidePin(true)?.name ?: "Pending decisions") {
+            chooseSide(true)
+        }
+        option(c,"ChevronRight","Swipe right",briefing.sidePin(false)?.name ?: "Off") {
+            chooseSide(false)
+        }
         option(c,"Sparkles","Compare notification briefing","Check the last update received by Eclipse",::updateSettings)
         c.put(button("Restore previous layout",false,briefing::restorePrevious),top=14)
         return
@@ -161,6 +168,17 @@ fun HomePanel.briefingSetup() {
     if (!space && !feed) {
         c.put(text("No Muse widgets found. Install Muse in your personal profile, then return here.",16,muted),top=16)
         c.put(button("Muse shortcuts",false,::museSetup),top=16)
+    }
+}
+
+private fun HomePanel.chooseSide(left: Boolean) {
+    val c = page(if (left) "Swipe left" else "Swipe right",::briefingSetup)
+    val other = briefing.sidePin(!left)?.id
+    if (left) option(c,"ListChecks","Pending decisions","Review in Muse Dash") {
+        briefing.selectSide(true,0)
+    } else option(c,"Minus","Off") { briefing.selectSide(false,0) }
+    for (pin in briefing.pinned.filter { it.id != other }) {
+        option(c,briefing.pinIcon(pin),pin.name,"Favorite Space") { briefing.selectSide(left,pin.id) }
     }
 }
 

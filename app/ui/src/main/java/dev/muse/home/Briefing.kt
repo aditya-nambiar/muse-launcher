@@ -167,7 +167,11 @@ internal class Briefing(private val panel: HomePanel) {
         val remaining = pinned.filterNot { it.id == id }
         if (remaining.size == pinned.size) return
         activity.getSharedPreferences("muse_space_shortcuts",0).edit().remove(id.toString()).apply()
-        activity.widgetPrefs().edit().remove("icon.$id").apply()
+        val prefs = activity.widgetPrefs()
+        val edit = prefs.edit().remove("icon.$id")
+        for (key in listOf("swipeLeft","swipeRight"))
+            if (prefs.getInt(key,-1) == id) edit.remove(key)
+        edit.apply()
         activity.savePins(remaining,if (selected == id) 0 else selected)
         if (id in widgets.appWidgetIds) widgets.deleteAppWidgetId(id)
         if (!hasWidget() && askId == 0) stop()
@@ -196,6 +200,20 @@ internal class Briefing(private val panel: HomePanel) {
         (if (panel.wasDefault) 633 else 671) - ((pinned.size + panel.prefs.spaces.size - 1).coerceAtLeast(0)/2)*61)
 
     fun preview(id: Int) = render(id,false)
+    fun pageWidget(id: Int) = render(id,false,spaceOnly=true)
+    fun sidePin(left: Boolean): WidgetPin? {
+        val key = if (left) "swipeLeft" else "swipeRight"
+        val default = if (left) "Pending decisions" else "Health Dashboard"
+        val pins = pinned
+        val stored = activity.widgetPrefs().getInt(key,-1)
+        return if (stored == -1) pins.singleOrNull { it.name.equals(default,true) }
+            else pins.firstOrNull { it.id == stored }
+    }
+    fun selectSide(left: Boolean, id: Int) {
+        val key = if (left) "swipeLeft" else "swipeRight"
+        activity.widgetPrefs().edit().putInt(key,id).apply()
+        panel.briefingSetup()
+    }
     fun view(): View? {
         displayedId = activity.activeId()
         return when {

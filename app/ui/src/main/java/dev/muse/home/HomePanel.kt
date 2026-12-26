@@ -28,11 +28,13 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     internal var inboxOpen = false
     internal var pendingOpen = false
     internal var displayedCount = 0
+    internal var spacePageOffset = 0
     internal var displayedPicks = emptyList<Highlight>()
     private var chatsChanged = false
     private val refreshChats = Runnable {
         if (!isAttachedToWindow || !prefs.loaded || !hasWindowFocus()) return@Runnable
-        if (returnTo == null || (pendingOpen && pendingMessages().isEmpty())) home()
+        if (returnTo == null) renderHome(spacePageOffset)
+        else if (pendingOpen && pendingMessages().isEmpty()) home()
         else if (inboxOpen) messageInbox(pendingOpen)
         chatsChanged = false
     }

@@ -125,8 +125,12 @@ internal fun HomePanel.startingHome() = column().apply {
     put(clockFace(),top=6)
 }
 
-fun HomePanel.home() {
+fun HomePanel.home() = renderHome(0)
+
+// Preserve the page on an in-place notification redraw, but start each Home visit at the briefing.
+internal fun HomePanel.renderHome(offset: Int) {
     if (!prefs.loaded) return
+    spacePageOffset = 0
     val c = column()
     c.pad(24)
     val time = clockFace()
@@ -177,13 +181,14 @@ fun HomePanel.home() {
 
     // Center the Space or quiet weather without moving the controls below it.
     if (spaceMode || expandedWeather != null) {
-        c.put(View(host),h=12,weight=1f)
+        val gap = if (widget != null) 3 else 12
+        c.put(View(host),h=gap,weight=1f)
         when {
             expandedWeather != null -> c.put(weatherCard(expandedWeather))
-            widget != null -> c.put(widget,h=briefing.height)
+            widget != null -> c.put(spacePager(widget,offset))
             else -> c.put(button("Reconnect Space briefing",false,::briefingSetup))
         }
-        c.put(View(host),h=12,weight=1f)
+        c.put(View(host),h=gap,weight=1f)
     } else {
         c.put(View(host),h=0,weight=1f)
         if (update != null) c.put(updateCard(update,compact != null))

@@ -12,21 +12,44 @@ import android.widget.LinearLayout
 import java.util.Date
 import kotlin.math.abs
 
-private class SwipeCard(ctx: Context, val move: (Int) -> Unit) : LinearLayout(ctx) {
+internal class SwipeCard(ctx: Context, val move: (Int) -> Unit) : LinearLayout(ctx) {
     private var x = 0f
     private var y = 0f
     private val threshold = resources.displayMetrics.density * 32
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            x = ev.x
-            y = ev.y
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+    private var horizontal = false
+    private var cancelled = false
+
+    // Once a drag crosses touch slop, cancel the RemoteViews click before
+    // ACTION_UP. A tap (including Muse's own menu) still goes to the child.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x = ev.x
+                y = ev.y
+                horizontal = false
+                cancelled = false
+            }
+            MotionEvent.ACTION_MOVE -> if (!horizontal && !cancelled) {
+                val dx = abs(ev.x - x)
+                val dy = abs(ev.y - y)
+                if (dx > slop && dx > dy * 1.5) {
+                    horizontal = true
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                } else if (dy > slop) cancelled = true
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> cancelled = true
         }
-        return ev.actionMasked == MotionEvent.ACTION_MOVE &&
-            abs(ev.x - x) > threshold && abs(ev.x - x) > abs(ev.y - y) * 1.5
+        return super.dispatchTouchEvent(ev)
     }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent) = horizontal ||
+        ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN
+
     override fun onTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_UP && abs(ev.x - x) > threshold &&
-            abs(ev.x - x) > abs(ev.y - y) * 1.5) move(if (ev.x < x) 1 else -1)
+        if (ev.actionMasked == MotionEvent.ACTION_UP && horizontal && !cancelled &&
+            abs(ev.x - x) > threshold && abs(ev.x - x) > abs(ev.y - y) * 1.5)
+            move(if (ev.x < x) 1 else -1)
         return true
     }
 }
