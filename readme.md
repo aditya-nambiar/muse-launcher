@@ -16,7 +16,7 @@ Long-press the clock, then choose **Home widget → Swipe left** or **Swipe righ
 
 Hold the clock and select **Home widget → Space briefing**. Choose the private briefing Space in Muse’s picker. Android may ask to bind the widget. Cancel to keep the current layout. This uses a separate widget slot and leaves all five favorite Spaces available.
 
-Muse supplies the entire snapshot and controls its refresh. Tapping the snapshot opens its Space. Eclipse cannot read the contents or decide whether a rendered image is stale. Include a visible generation time in the Space itself. No launcher polling, notification access, server, or additional account is required for this view. The weather shortcut remains beside the clock. The Space supplies its own temperature when available.
+Muse supplies the entire snapshot and controls its refresh. Tapping the snapshot opens its Space. Eclipse cannot read the contents or decide whether a rendered image is stale. Include a visible generation time in the Space itself. No launcher polling, notification access, server, or additional account is required for this view. The weather shortcut remains beside the clock. The private Eclipse Space leaves weather to that shortcut.
 
 Changing this setting leaves existing Muse schedules and alerts alone. To compare, select **Home widget → Compare notification briefing → View latest update** if you receive tagged Muse messages. They cannot cover the Space. Check for a newer timestamp on Home after a scheduled run with Muse closed before stopping the old task in Muse. Keep native approvals enabled. Select **Home widget → Restore previous layout** to release only the dedicated binding. If the widget provider disappears, tap **Reconnect Space briefing** on Home to reselect or restore.
 
@@ -71,7 +71,7 @@ The list uses package names, so aliases and work copies share the same rule. Reg
 
 ## Weather
 
-The shortcut beside the clock opens Samsung Weather or the Android weather app. With a compact dashboard, a fresh temperature fills the briefing slot when Muse is quiet. When a briefing or request appears, the temperature moves to the top left beside the clock. Both views open the same forecast. The last reading expires two hours after the briefing timestamp, including when later messages omit weather. Eclipse makes no forecast requests and does not check location for this feature.
+Eclipse v22 keeps one weather shortcut at the top left beside the clock, including when the briefing is quiet or a Muse Space is active. Tap the symbol to open Samsung Weather or the Android weather app. The temperature under the symbol comes from the existing E7 briefing. If the reading is missing or over two hours old, only the shortcut appears. Eclipse makes no forecast requests and does not check location for this feature.
 
 ## Optional notification briefings
 

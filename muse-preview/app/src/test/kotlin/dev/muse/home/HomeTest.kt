@@ -128,7 +128,7 @@ class HomeTest {
         assertNull(activity.nextStartedActivity)
     }
 
-    @Test fun quietWeatherYieldsToBriefingsAndRequestsWithoutDuplicateTargets() = with(panel()) {
+    @Test fun weatherStaysBesideClockAcrossQuietBriefingAndRequestStates() = with(panel()) {
         org.robolectric.shadows.ShadowRoleManager.addRoleHolder(
             RoleManager.ROLE_HOME,host.packageName,android.os.Process.myUserHandle())
         val manager = host.getSystemService(android.app.NotificationManager::class.java)!!
@@ -150,26 +150,26 @@ class HomeTest {
         fun bounds(view: View) = android.graphics.Rect(0,0,view.width,view.height).also {
             offsetDescendantRectToMyCoords(view,it)
         }
-        val date = tree().filterIsInstance<android.widget.TextClock>().last()
-        val card = bounds(weatherTarget())
-        val above = card.top - bounds(date).bottom
-        val below = bounds(label("SPACES")).top - card.bottom
-        assertTrue("Weather needs room on both sides",minOf(above,below) >= dp(12))
-        assertTrue("Uneven weather gaps: $above vs $below",kotlin.math.abs(above-below) <= 1)
-        assertNotNull(label("63°F"))
-        assertTrue(weatherTarget().contentDescription.startsWith("Weather,"))
+        val clock = tree().filterIsInstance<android.widget.TextClock>().first()
+        val shortcut = bounds(weatherTarget())
+        assertTrue(shortcut.centerX() < bounds(clock).centerX())
+        assertTrue(shortcut.centerY() in bounds(clock).top..bounds(clock).bottom)
+        assertTrue(weatherTarget().contentDescription.startsWith("63 degrees"))
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text == "63°F" })
         assertTrue(weatherTarget().performClick())
         assertEquals("com.sec.android.daemonapp",org.robolectric.Shadows.shadowOf(host).nextStartedActivity.`package`)
         deliver(3,"F64 BRIEFING: Inbox sorted")
         render("briefing-weather")
         assertNotNull(label("Inbox sorted"))
+        assertEquals(shortcut, bounds(weatherTarget()))
         assertTrue(weatherTarget().contentDescription.startsWith("64 degrees"))
         assertEquals(dp(48),weatherTarget().width)
         deliver(2,"ACTION: D/q3 Review quote")
         assertNotNull(label("Review quote"))
         assertTrue(weatherTarget().contentDescription.startsWith("64 degrees"))
         deliver(1,"BRIEFING: Quiet")
-        assertNotNull(label("64°F"))
+        assertTrue(weatherTarget().contentDescription.startsWith("64 degrees"))
+        assertFalse(tree().filterIsInstance<TextView>().any { it.text == "64°F" })
         host.updates().edit().putLong("weatherUntil",now-1).apply()
         home()
         assertEquals("Open weather forecast",weatherTarget().contentDescription)
@@ -457,7 +457,8 @@ class HomeTest {
         assertNotNull(value)
         home()
         assertNull(displayedSnapshot)
-        assertNull(displayedWeather)
+        assertEquals(62,displayedWeather?.degrees)
+        assertNotNull(tree().single { it.contentDescription == "62 degrees Fahrenheit, open weather forecast" })
         assertTrue(briefing.spaceMode)
         assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Review quote" })
         tap("Reconnect Space briefing")
