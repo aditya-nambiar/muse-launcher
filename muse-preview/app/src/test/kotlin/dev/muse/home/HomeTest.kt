@@ -370,7 +370,9 @@ class HomeTest {
         repeat(20) { returnHome(false) }
         assertSame(original,widget())
         assertNotNull(label("First snapshot"))
-        assertSame(host,widget().context)
+        assertNotSame(android.view.LayoutInflater.from(host),
+            android.view.LayoutInflater.from(widget().context))
+        assertEquals(host.resources.configuration.densityDpi,widget().resources.configuration.densityDpi)
         val page = content.getChildAt(0) as android.widget.ScrollView
         page.getChildAt(0).layout(0,0,0,0)
         returnHome(false)
@@ -383,24 +385,47 @@ class HomeTest {
         assertTrue(label("Search or ask").height > 0)
     }
 
+    // Robolectric's default shadow dereferences null before the Android
+    // fallback can run. Exercise the same framework path for both updates.
+    private fun android.appwidget.AppWidgetHostView.deliver(views: android.widget.RemoteViews?) {
+        org.robolectric.shadow.api.Shadow.directlyOn<Void,android.appwidget.AppWidgetHostView>(
+            this,android.appwidget.AppWidgetHostView::class.java,"updateAppWidget",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.widget.RemoteViews::class.java,views))
+    }
+
+    @Test fun timestampOnlyImageSurvivesHomeAndAcceptsANewBitmap() = with(panel()) {
+        bindTestWidget(41,SPACE)
+        host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
+        home()
+        val widget = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+        for ((i,line) in listOf("As of 10:15 PM","One decision waiting").withIndex()) {
+            // Muse publishes pixels. Even a mostly empty image is a valid update.
+            val bitmap = Bitmap.createBitmap(320,128,Bitmap.Config.ARGB_8888)
+            Canvas(bitmap).drawText(line,12f,20f,android.graphics.Paint().apply { color = -1 })
+            val views = android.widget.RemoteViews("android",android.R.layout.activity_list_item)
+            views.setImageViewBitmap(android.R.id.icon,bitmap)
+            widget.deliver(views)
+            render("bitmap-home-$i")
+            returnHome(false)
+            assertSame(widget,tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single())
+            val image = widget.findViewById<android.widget.ImageView>(android.R.id.icon)
+            assertNotNull(image.drawable)
+            assertTrue(bitmap.sameAs((image.drawable as android.graphics.drawable.BitmapDrawable).bitmap))
+            assertTrue(label("All apps").width > 0)
+        }
+    }
+
     @Test fun widgetRecoversFromMissingSnapshotWithoutReopeningHome() = with(panel()) {
         bindTestWidget(41,SPACE)
         host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
         home()
         val view = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
-        // Robolectric's default shadow dereferences null before the Android
-        // fallback can run. Exercise the same framework path for both updates.
-        fun deliver(views: android.widget.RemoteViews?) {
-            org.robolectric.shadow.api.Shadow.directlyOn<Void,android.appwidget.AppWidgetHostView>(
-                view,android.appwidget.AppWidgetHostView::class.java,"updateAppWidget",
-                org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.widget.RemoteViews::class.java,views))
-        }
         repeat(6) { cycle ->
             val snapshot = android.widget.RemoteViews("android",android.R.layout.simple_list_item_1)
             snapshot.setTextViewText(android.R.id.text1,"Snapshot $cycle")
-            deliver(snapshot)
+            view.deliver(snapshot)
             assertNotNull(label("Snapshot $cycle"))
-            deliver(null)
+            view.deliver(null)
             assertTrue(label("Widget unavailable · Settings").isClickable)
             assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Snapshot $cycle" })
             assertNotNull(label("All apps"))

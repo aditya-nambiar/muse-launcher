@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Build
 import android.util.SizeF
@@ -99,11 +100,15 @@ private fun Context.bindOptions(height: Int, ask: Boolean) = Bundle().apply {
 internal class Briefing(private val panel: HomePanel) {
     private val activity = panel.host
     private val manager = AppWidgetManager.getInstance(activity)
+    // Keep the window configuration but isolate RemoteViews from the Activity's
+    // AppCompat inflater. Its ImageView replacement rejects setImageBitmap.
+    private val widgetContext = activity.createConfigurationContext(Configuration())
+
     // A bound widget can have no RemoteViews yet, e.g. after a provider restart.
     // Stay subscribed so a real snapshot automatically replaces the recovery view.
     private val widgets = object : AppWidgetHost(activity,HOST_ID) {
         override fun onCreateView(context: Context, appWidgetId: Int, info: AppWidgetProviderInfo) =
-            object : AppWidgetHostView(activity) {
+            object : AppWidgetHostView(context) {
                 private fun recovery() = panel.button("Widget unavailable · Settings") {
                     when {
                         appWidgetId == askId -> panel.edit()
@@ -252,7 +257,7 @@ internal class Briefing(private val panel: HomePanel) {
             start()
             val widthDp = if (ask) activity.askWidth() else activity.widgetWidth()
             val heightDp = if (ask) ASK_HEIGHT else height
-            widgets.createView(activity,id,info).apply {
+            widgets.createView(widgetContext,id,info).apply {
                 if (Build.VERSION.SDK_INT >= 31) {
                     updateAppWidgetSize(Bundle(),arrayListOf(SizeF(widthDp.toFloat(),heightDp.toFloat())))
                 } else {

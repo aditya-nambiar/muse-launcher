@@ -4,6 +4,12 @@ An experimental Android home screen built on [Kvaesitso](https://github.com/MM2-
 
 Eclipse uses the installed Muse app directly. No extra server, account pairing or launcher polling is required. Muse supplies the dashboard snapshot, Space destinations and optional Ask Bar. All decisions stay in Muse.
 
+## Eclipse v23 · Home recovery
+
+Returning to Home reuses the current layout when it is healthy. Eclipse checks for missing or collapsed content on return and focus. There is no background timer.
+
+If Android delivers a missing or invalid widget view, **Widget unavailable · Settings** opens the relevant setup screen. The next valid update restores the widget automatically. A card showing only **As of** is a rendered snapshot. Tap **⋯ → Reload** in the widget to request another snapshot from Muse.
+
 ## Eclipse v21 · Swipe through Spaces
 
 Swipe horizontally on the Space briefing. Swipe left for **Pending decisions** and right for **Health Dashboard** when that favorite widget is present. With three pages, swipes wrap around. The small marks below the widget show the current page. The **⋯** button inside the widget is Muse’s own menu. Tap **Reload** there for a fresh snapshot.
