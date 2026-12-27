@@ -388,12 +388,19 @@ class HomeTest {
         host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
         home()
         val view = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+        // Robolectric's default shadow dereferences null before the Android
+        // fallback can run. Exercise the same framework path for both updates.
+        fun deliver(views: android.widget.RemoteViews?) {
+            org.robolectric.shadow.api.Shadow.directlyOn<Void,android.appwidget.AppWidgetHostView>(
+                view,android.appwidget.AppWidgetHostView::class.java,"updateAppWidget",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.widget.RemoteViews::class.java,views))
+        }
         repeat(6) { cycle ->
             val snapshot = android.widget.RemoteViews("android",android.R.layout.simple_list_item_1)
             snapshot.setTextViewText(android.R.id.text1,"Snapshot $cycle")
-            view.updateAppWidget(snapshot)
+            deliver(snapshot)
             assertNotNull(label("Snapshot $cycle"))
-            view.updateAppWidget(null)
+            deliver(null)
             assertTrue(label("Widget unavailable · Settings").isClickable)
             assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Snapshot $cycle" })
             assertNotNull(label("All apps"))
