@@ -499,7 +499,7 @@ abstract class SharedLauncherActivity(
     var isNewIntent = false
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        musePanel?.openLauncher(intent.action == EDIT_ECLIPSE_HOME)
+        musePanel?.returnHome(intent.action == EDIT_ECLIPSE_HOME)
         isNewIntent = true
     }
 

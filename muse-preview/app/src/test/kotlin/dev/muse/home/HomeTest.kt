@@ -357,6 +357,73 @@ class HomeTest {
         }
     }
 
+    @Test fun repeatHomeKeepsBoundViewsButRecoversFromMissingOrCollapsedPages() = with(panel()) {
+        bindTestWidget(41,SPACE)
+        host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
+        home()
+        fun widget() = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+        val original = widget()
+        val snapshot = android.widget.RemoteViews("android",android.R.layout.simple_list_item_1)
+        snapshot.setTextViewText(android.R.id.text1,"First snapshot")
+        original.updateAppWidget(snapshot)
+        render("repeat-home")
+        repeat(20) { returnHome(false) }
+        assertSame(original,widget())
+        assertNotNull(label("First snapshot"))
+        assertSame(host,widget().context)
+        val page = content.getChildAt(0) as android.widget.ScrollView
+        page.getChildAt(0).layout(0,0,0,0)
+        returnHome(false)
+        assertNotSame(page,content.getChildAt(0))
+        content.removeAllViews()
+        returnHome(false)
+        render("recovered-home")
+        assertTrue(widget().height > 0)
+        assertTrue(label("All apps").width > 0)
+        assertTrue(label("Search or ask").height > 0)
+    }
+
+    @Test fun widgetRecoversFromMissingSnapshotWithoutReopeningHome() = with(panel()) {
+        bindTestWidget(41,SPACE)
+        host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41).apply()
+        home()
+        val view = tree().filterIsInstance<android.appwidget.AppWidgetHostView>().single()
+        repeat(6) { cycle ->
+            val snapshot = android.widget.RemoteViews("android",android.R.layout.simple_list_item_1)
+            snapshot.setTextViewText(android.R.id.text1,"Snapshot $cycle")
+            view.updateAppWidget(snapshot)
+            assertNotNull(label("Snapshot $cycle"))
+            view.updateAppWidget(null)
+            assertTrue(label("Widget unavailable · Settings").isClickable)
+            assertFalse(tree().filterIsInstance<TextView>().any { it.text == "Snapshot $cycle" })
+            assertNotNull(label("All apps"))
+        }
+        tap("Widget unavailable · Settings")
+        assertNotNull(label("Change briefing Space"))
+    }
+
+    @Test fun mixedReturnsNeverLoseLauncherControls() = with(panel()) {
+        val random = kotlin.random.Random(20261226)
+        repeat(80) { index ->
+            when (random.nextInt(6)) {
+                0 -> drawer(false)
+                1 -> { drawer(true); input().requestFocus(); input().setText("cal") }
+                2 -> edit()
+                3 -> home()
+                4 -> returnHome(true)
+                else -> content.removeAllViews()
+            }
+            returnHome(false)
+            measure(View.MeasureSpec.makeMeasureSpec(dp(390), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dp(844), View.MeasureSpec.EXACTLY))
+            layout(0,0,measuredWidth,measuredHeight)
+            for (title in listOf("All spaces","All apps","Search or ask")) {
+                val target = label(title)
+                assertTrue("Lost $title at step $index",target.width > 0 && target.height > 0)
+            }
+        }
+    }
+
     @Test fun swipePagesCancelClicksLeaveTapsAloneAndNeverActOnTasks() = with(panel()) {
         host.getSharedPreferences("muse_widget_v1",0).edit().putInt("spaceBriefingId",41)
             .putString("widgetPins","""[{"id":42,"name":"Health Dashboard"}]""").apply()

@@ -108,6 +108,19 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     private var returnTo: (() -> Unit)? = null
     private var catalog: Catalog? = null
     private var editAfterLoad = false
+    // A repeated HOME intent during an app transition should not tear down a
+    // measured Home and reinflate its RemoteViews. Focus handles data changes.
+    internal fun returnHome(editHome: Boolean) {
+        val page = content.getChildAt(0) as? ScrollView
+        if (!editHome && prefs.loaded && returnTo == null && spacePageOffset == 0 &&
+            page != null && page.width > 0 && page.height > 0 && page.scrollY == 0 &&
+            page.childCount == 1 && page.getChildAt(0).height > 0 && !briefing.refreshNeeded()) {
+            ensurePageLayout()
+            return
+        }
+        openLauncher(editHome)
+    }
+
     internal fun openLauncher(editHome: Boolean) {
         editAfterLoad = editHome && !prefs.loaded
         if (!prefs.loaded) return
@@ -198,8 +211,15 @@ class HomePanel(val host: Activity, val systemSearch: (() -> Unit)? = null) : Fr
     }
 
     private val repairLayout = Runnable {
-        val page = content.getChildAt(0) ?: return@Runnable
-        if (isAttachedToWindow && width > 0 && height > 0 && (page.width == 0 || page.height == 0)) {
+        if (!isAttachedToWindow || width <= 0 || height <= 0) return@Runnable
+        val page = content.getChildAt(0)
+        if (page == null || (page is ScrollView && page.childCount == 0)) {
+            if (prefs.loaded) home()
+            return@Runnable
+        }
+        val body = (page as? ScrollView)?.getChildAt(0) ?: page
+        if (page.width == 0 || page.height == 0 || body.width == 0 || body.height == 0) {
+            body.forceLayout()
             page.forceLayout()
             content.forceLayout()
             requestLayout()

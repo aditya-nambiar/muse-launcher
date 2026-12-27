@@ -2,6 +2,7 @@ package dev.muse.home
 
 import android.app.Activity
 import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
@@ -98,7 +99,22 @@ private fun Context.bindOptions(height: Int, ask: Boolean) = Bundle().apply {
 internal class Briefing(private val panel: HomePanel) {
     private val activity = panel.host
     private val manager = AppWidgetManager.getInstance(activity)
-    private val widgets = AppWidgetHost(activity,HOST_ID)
+    // A bound widget can have no RemoteViews yet, e.g. after a provider restart.
+    // Stay subscribed so a real snapshot automatically replaces the recovery view.
+    private val widgets = object : AppWidgetHost(activity,HOST_ID) {
+        override fun onCreateView(context: Context, appWidgetId: Int, info: AppWidgetProviderInfo) =
+            object : AppWidgetHostView(activity) {
+                private fun recovery() = panel.button("Widget unavailable · Settings") {
+                    when {
+                        appWidgetId == askId -> panel.edit()
+                        pinned.any { it.id == appWidgetId } -> panel.spacesEditor()
+                        else -> panel.briefingSetup()
+                    }
+                }
+                override fun getDefaultView(): View = recovery()
+                override fun getErrorView(): View = recovery()
+            }
+    }
     private var listening = false
     private var displayedId = activity.activeId()
 
@@ -236,7 +252,7 @@ internal class Briefing(private val panel: HomePanel) {
             start()
             val widthDp = if (ask) activity.askWidth() else activity.widgetWidth()
             val heightDp = if (ask) ASK_HEIGHT else height
-            widgets.createView(activity.applicationContext,id,info).apply {
+            widgets.createView(activity,id,info).apply {
                 if (Build.VERSION.SDK_INT >= 31) {
                     updateAppWidgetSize(Bundle(),arrayListOf(SizeF(widthDp.toFloat(),heightDp.toFloat())))
                 } else {
